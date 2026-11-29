@@ -16,6 +16,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); v
   CLI, estructura de salidas y enlace al visor.
 
 ### Cambiado
+- `pyproject.toml`: licencia como expresión SPDX (`license = "MIT"`, `license-files`), requiere setuptools ≥ 77
+  (elimina los avisos de obsolescencia al instalar).
+- README: conteos de `pytest` exactos con y sin astropy, y nota sobre `git.dirty`, tras verificarlo en un clon nuevo.
 - `examples/cli_example.sh` usa `DATA=data` por defecto (la carpeta sugerida en el README).
 
 ## [0.1.0] — 2026-11-28

@@ -195,8 +195,10 @@ recuperación de una ráfaga con datos sintéticos) y `examples/cli_example.sh` 
 ## Pruebas
 
 ```bash
-pytest                                  # 23 pasan y 1 se omite si no hay UVFITS reales
-VPA_DATA=data pytest                    # incluye la prueba del lector con un UVFITS real (24 pasan)
+pytest                                  # 23 pasan y 1 se omite (no encuentra UVFITS reales)
+VPA_DATA=data pytest                    # además lee un UVFITS real; sin astropy se informa "23 passed, 1 skipped"
+                                        # (solo se omite el contraste con astropy)
+pip install -e ".[test,astropy]" && VPA_DATA=data pytest   # 24 pasan
 ```
 
 Las pruebas cubren: convergencia a cero sin sesgo positivo del estimador cruzado con ruido puro (V = 0, 300
@@ -235,6 +237,9 @@ runs/eht2017/
     ├── calidad.png                 diagnósticos de calidad
     └── inyeccion_rafagas.png       curvas de inyección y recuperación
 ```
+
+`git.dirty` en `run_metadata.json` es `true` si el clon tiene cambios o archivos no versionados fuera de las carpetas
+ignoradas (`runs/`, `data/`, `.venv/`); para una corrida citable, ejecútela desde un clon limpio.
 
 La CLI imprime al final un resumen JSON con la carpeta de salida, las cotas y los A95. `selftest` escribe
 `selftest.json` y `run_metadata.json`.
