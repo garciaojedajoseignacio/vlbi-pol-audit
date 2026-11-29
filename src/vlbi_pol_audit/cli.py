@@ -56,7 +56,7 @@ def cmd_audit(a):
                   control_pipelines=a.control_pipelines, exclude_stage=a.exclude_stage or None, nperm=a.nperm, nsim=a.nsim,
                   nnull=a.nnull, ninj=a.ninj, tau_max_s=a.tau_max, el_min_deg=a.el_min, snr_drop_frac=a.snr_drop_frac,
                   skip_injection=a.skip_injection, skip_crosscov=a.skip_crosscov, plots=not a.no_plots,
-                  pairing=a.pairing)
+                  pairing=a.pairing, export_series=a.export_series, series_max_per_group=a.series_max_per_group)
     inputs, extra = [], {}
     try:
         inv = vio.discover_uvfits(a.data, {params["target"], params["control"]}, params["exclude_stage"])
@@ -102,31 +102,45 @@ def cmd_selftest(a):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="vlbi-pol-audit", description="Auditoría de Stokes V con signo (VLBI/EHT).")
+    ap = argparse.ArgumentParser(prog="vlbi-pol-audit", description="Auditoría de Stokes V con signo (VLBI/EHT).",
+                                 epilog="Ejemplos:\n  vlbi-pol-audit selftest --out runs/selftest\n"
+                                        "  vlbi-pol-audit -v audit --data 2024-D02-01 2023-D01-01 --out runs/eht2017\n"
+                                        "Ayuda de cada subcomando: vlbi-pol-audit audit -h",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"vlbi-pol-audit {__version__}")
-    ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("-v", "--verbose", action="store_true", help="registro detallado (INFO) del progreso")
     sub = ap.add_subparsers(dest="cmd", required=True)
     au = sub.add_parser("audit", help="auditoría completa sobre UVFITS (y/o CSV)")
     au.add_argument("--data", nargs="+", default=[], help="directorios donde buscar *.uvfits (recursivo, deduplicado)")
-    au.add_argument("--csv", nargs="*", help="CSV por visibilidad (ver README)")
-    au.add_argument("--out", required=True)
-    au.add_argument("--seed", type=int, default=20261128)
-    au.add_argument("--target", default="SGRA"); au.add_argument("--control", default="M87")
-    au.add_argument("--control-pipelines", nargs="+", default=["hops"])
+    au.add_argument("--csv", nargs="*", help="CSV por visibilidad con V con signo (ver README)")
+    au.add_argument("--out", required=True, help="carpeta de salida de la corrida (se crea si no existe)")
+    au.add_argument("--seed", type=int, default=20261128, help="semilla maestra de todas las pruebas Monte Carlo (def. 20261128)")
+    au.add_argument("--target", default="SGRA", help="fuente objetivo según el nombre del UVFITS (def. SGRA)")
+    au.add_argument("--control", default="M87", help="fuente de control instrumental (def. M87)")
+    au.add_argument("--control-pipelines", nargs="+", default=["hops"], help="pipelines del control (def. hops)")
     au.add_argument("--exclude-stage", default="zbl", help="regex de etapas a excluir ('' para ninguna)")
-    au.add_argument("--snr-min", type=float, default=10.0)
-    au.add_argument("--nperm", type=int, default=2000); au.add_argument("--nsim", type=int, default=500)
-    au.add_argument("--nnull", type=int, default=300); au.add_argument("--ninj", type=int, default=60)
+    au.add_argument("--snr-min", type=float, default=10.0, help="corte de calidad sobre S/N de Stokes I (nunca sobre V; def. 10)")
+    au.add_argument("--nperm", type=int, default=2000, help="permutaciones/inversiones del nulo de covarianza cruzada (def. 2000)")
+    au.add_argument("--nsim", type=int, default=500, help="realizaciones del nulo de la función de estructura (def. 500)")
+    au.add_argument("--nnull", type=int, default=300, help="realizaciones del nulo de ráfagas (def. 300)")
+    au.add_argument("--ninj", type=int, default=60, help="inyecciones por amplitud/duración/tasa (def. 60)")
     au.add_argument("--tau-max", type=float, default=120.0, help="tau máx [s] para el resumen en escalas de r_g/c")
-    au.add_argument("--el-min", type=float, default=15.0); au.add_argument("--snr-drop-frac", type=float, default=0.5)
-    au.add_argument("--skip-injection", action="store_true"); au.add_argument("--skip-crosscov", action="store_true")
-    au.add_argument("--no-plots", action="store_true")
+    au.add_argument("--el-min", type=float, default=15.0, help="umbral de baja elevación [grados] para diagnósticos (def. 15)")
+    au.add_argument("--snr-drop-frac", type=float, default=0.5, help="caída relativa de S/N_I que marca artefacto (def. 0.5)")
+    au.add_argument("--skip-injection", action="store_true", help="omitir inyección/recuperación de ráfagas")
+    au.add_argument("--skip-crosscov", action="store_true", help="omitir la covarianza cruzada por grupo")
+    au.add_argument("--no-plots", action="store_true", help="no generar figuras PNG")
     au.add_argument("--pairing", choices=["nearest", "legacy_round"], default="nearest",
                     help="emparejamiento hi/lo: 'nearest' (recomendado) o 'legacy_round' (reproduce el informe H1')")
+    au.add_argument("--export-series", action="store_true",
+                    help="exporta además series_hi_lo.csv (Re(V/I) con signo por visibilidad, pares hi/lo) para el visor")
+    au.add_argument("--series-max-per-group", type=int, default=2000,
+                    help="diezmado determinista de series_hi_lo.csv por (fuente, día, pipeline, clase); 0 = sin diezmar")
     au.set_defaults(func=cmd_audit)
     st = sub.add_parser("selftest", help="autoverificación sintética (sin datos)")
-    st.add_argument("--out", required=True); st.add_argument("--seed", type=int, default=20261128)
-    st.add_argument("--n-seeds", type=int, default=200)
+    st.add_argument("--out", required=True, help="carpeta de salida (selftest.json + run_metadata.json)")
+    st.add_argument("--seed", type=int, default=20261128, help="semilla (def. 20261128)")
+    st.add_argument("--n-seeds", type=int, default=200, help="número de pistas sintéticas del nulo V=0 (def. 200)")
     st.set_defaults(func=cmd_selftest)
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if a.verbose else logging.WARNING, format="%(asctime)s %(message)s")

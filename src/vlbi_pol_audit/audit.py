@@ -23,7 +23,40 @@ DEFAULTS = dict(seed=20261128, snr_min=vio.SNRI_MIN_DEFAULT, target="SGRA", cont
                 exclude_stage="zbl", nperm=2000, nsim=500, nnull=300, ninj=60, tau_max_s=120.0,
                 tau_edges_s=est.TAU_EDGES_S.tolist(), el_min_deg=15.0, snr_drop_frac=0.5, pair_grid_s=vio.PAIR_GRID_S,
                 inj_durs_s=[20.0, 60.0], inj_rates_h=[2.0, 10.0], inj_amps=[0.0005, 0.001, 0.002, 0.004, 0.008],
-                skip_injection=False, skip_crosscov=False, plots=True, pairing="nearest")
+                skip_injection=False, skip_crosscov=False, plots=True, pairing="nearest",
+                export_series=False, series_max_per_group=2000)
+
+
+SERIES_FILE = "series_hi_lo.csv"
+SERIES_COLS = ["source", "doy", "pipeline", "stage", "clase", "bl", "scan", "t_h", "jd", "el1", "el2", "snrI",
+               "r", "sr", "r_lo", "sr_lo", "ri", "ri_lo"]
+
+
+def export_series(M, path, max_per_group=2000):
+    """Exporta (opcional, --export-series) la serie temporal por visibilidad de los pares hi/lo ya emparejados,
+    para visualización (p. ej. vlbi-pol-viewer) sin reprocesar los UVFITS. No altera ningún resultado.
+
+    Columnas: SERIES_COLS (r = Re(V/I) CON SIGNO en hi, r_lo en lo, sr/sr_lo sus incertidumbres 1-sigma,
+    t_h = hora UT del registro hi, el1/el2 elevaciones [deg], snrI = S/N de Stokes I en hi).
+    Diezmado determinista: si un grupo (source, doy, pipeline, clase) supera max_per_group filas se toma una de
+    cada ceil(n/max) en orden temporal (sin azar). max_per_group <= 0 desactiva el diezmado.
+    Devuelve el número de filas escritas."""
+    cols = [c for c in SERIES_COLS if c in M.columns]
+    if M is None or len(M) == 0:
+        pd.DataFrame(columns=SERIES_COLS).to_csv(path, index=False)
+        return 0
+    parts = []
+    for _, g in M.groupby(["source", "doy", "pipeline", "clase"], observed=True, sort=True):
+        g = g.sort_values("jd")
+        if max_per_group and max_per_group > 0 and len(g) > max_per_group:
+            step = int(np.ceil(len(g) / max_per_group))
+            g = g.iloc[::step]
+        parts.append(g[cols])
+    out = pd.concat(parts, ignore_index=True)
+    if "jd" in out:                                   # jd necesita ~1e-8 d (ms): no aplicar %.7g
+        out["jd"] = out["jd"].map("{:.8f}".format)
+    out.to_csv(path, index=False, float_format="%.7g")
+    return int(len(out))
 
 
 def load_records(files, snr_min, csvs=()):
@@ -87,6 +120,9 @@ def run(files, outdir, params, csvs=()):
     else:
         M = vio.pair_subbands(R, p["pair_grid_s"])
     res["n_pares_hi_lo"] = int(len(M))
+    if p.get("export_series"):
+        n = export_series(M, os.path.join(outdir, SERIES_FILE), p.get("series_max_per_group", 2000))
+        res["series_exportadas"] = dict(archivo=SERIES_FILE, n_filas=n, max_por_grupo=p.get("series_max_per_group", 2000))
 
     # --- covarianza cruzada (intra-scan / entre-scans)
     if not p["skip_crosscov"]:
