@@ -1,0 +1,32 @@
+# Entornos y caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mplconfig/
+.ipynb_checkpoints/
+
+# Datos y salidas de corridas (no versionar)
+runs/
+data/
+*.uvfits
+*.fits
+*.pkl
+*.npz
+*.h5
+
+# Editores / SO
+.vscode/
+.idea/
+*.swp
+.DS_Store

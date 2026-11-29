@@ -1,0 +1,184 @@
+"""Pipeline completo de auditoría (usado por la CLI). Procesa archivo por archivo (memoria acotada)."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+
+import numpy as np
+import pandas as pd
+
+from . import diagnostics as dg
+from . import estimators as est
+from . import io as vio
+from . import null_tests as nt
+
+log = logging.getLogger("vlbi_pol_audit")
+
+KEEP = ["file", "source", "doy", "band", "pipeline", "stage", "freq_GHz", "jd", "t_h", "scan", "st1", "st2", "bl",
+        "clase", "uvdist", "el1", "el2", "snrI", "r", "ri", "sr"]
+
+DEFAULTS = dict(seed=20261128, snr_min=vio.SNRI_MIN_DEFAULT, target="SGRA", control="M87", control_pipelines=["hops"],
+                exclude_stage="zbl", nperm=2000, nsim=500, nnull=300, ninj=60, tau_max_s=120.0,
+                tau_edges_s=est.TAU_EDGES_S.tolist(), el_min_deg=15.0, snr_drop_frac=0.5, pair_grid_s=vio.PAIR_GRID_S,
+                inj_durs_s=[20.0, 60.0], inj_rates_h=[2.0, 10.0], inj_amps=[0.0005, 0.001, 0.002, 0.004, 0.008],
+                skip_injection=False, skip_crosscov=False, plots=True, pairing="nearest")
+
+
+def load_records(files, snr_min, csvs=()):
+    parts, stats = [], []
+    for f in files:
+        df = vio.read_uvfits(f)
+        n0 = len(df)
+        df = df[df.snrI > snr_min]
+        parts.append(df[KEEP].copy())
+        stats.append(dict(file=os.path.basename(f), n_vis=n0, n_snrI_ok=len(df),
+                          stations=" ".join(sorted(set(df.st1) | set(df.st2))), n_scans=int(df.scan.nunique())))
+        log.info("%s: %d vis, %d con S/N_I>%g", os.path.basename(f), n0, len(df), snr_min)
+        del df
+    for c in csvs:
+        df = vio.read_csv_visibilities(c, snr_min)
+        parts.append(df[[k for k in KEEP if k in df]].copy())
+        stats.append(dict(file=os.path.basename(c), n_vis=len(df), n_snrI_ok=len(df), stations="", n_scans=int(df.scan.nunique())))
+    R = pd.concat(parts, ignore_index=True)
+    for c in ("source", "band", "pipeline", "stage", "clase", "bl", "st1", "st2", "file"):
+        R[c] = R[c].astype("category")
+    return R, pd.DataFrame(stats)
+
+
+def run(files, outdir, params, csvs=()):
+    p = {**DEFAULTS, **params}
+    os.makedirs(outdir, exist_ok=True)
+    figdir = os.path.join(outdir, "figuras"); os.makedirs(figdir, exist_ok=True)
+    t0 = time.time()
+    tau_edges = np.asarray(p["tau_edges_s"], float)
+    R, inv = load_records(files, p["snr_min"], csvs)
+    for c in ("source", "band", "pipeline", "stage", "clase", "bl", "st1", "st2", "file"):
+        R[c] = R[c].astype(str)
+    inv.to_csv(os.path.join(outdir, "inventario.csv"), index=False)
+    res = dict(n_registros=int(len(R)))
+
+    # --- diagnósticos
+    A, dclass = dg.baseline_class_summary(R)
+    A.to_csv(os.path.join(outdir, "medias_por_archivo_clase.csv"), index=False)
+    dclass.to_csv(os.path.join(outdir, "diag_intra_vs_larga.csv"), index=False)
+    S = dg.scan_means(R)
+    S.to_csv(os.path.join(outdir, "medias_por_scan.csv"), index=False)
+    E = dg.elevation_correlation(S); E.to_csv(os.path.join(outdir, "diag_elevacion.csv"), index=False)
+    Dd, Dt = dg.station_dropouts(R, S)
+    Dd.to_csv(os.path.join(outdir, "diag_estaciones_por_scan.csv"), index=False)
+    Dt.to_csv(os.path.join(outdir, "diag_estaciones_vs_v.csv"), index=False)
+    Rf = dg.artefact_flags(R, p["el_min_deg"], p["snr_drop_frac"])
+    art = pd.concat([dg.artefact_association(Rf, "flag_low_el", "intra"), dg.artefact_association(Rf, "flag_snr_drop", "intra")],
+                    ignore_index=True)
+    art.to_csv(os.path.join(outdir, "diag_artefactos.csv"), index=False)
+    res["diagnosticos"] = dict(
+        elevacion_q_lt_0p05=f"{int((E.q_BH < 0.05).sum()) if len(E) else 0}/{len(E)}",
+        estaciones_q_lt_0p05=f"{int((Dt.q_BH < 0.05).sum()) if len(Dt) else 0}/{len(Dt)}",
+        frac_low_el=float(Rf.flag_low_el.mean()), frac_snr_drop=float(Rf.flag_snr_drop.mean()),
+        artefactos_q_lt_0p05=f"{int((art.q_BH < 0.05).sum()) if len(art) else 0}/{len(art)}",
+        intra_vs_larga_absz_gt3=f"{int((dclass.z.abs() > 3).sum()) if len(dclass) else 0}/{len(dclass)}")
+    del Rf
+
+    # --- emparejamiento hi/lo
+    if p["pairing"] == "legacy_round":
+        M = vio.pair_subbands_legacy(R, p["pair_grid_s"])
+    else:
+        M = vio.pair_subbands(R, p["pair_grid_s"])
+    res["n_pares_hi_lo"] = int(len(M))
+
+    # --- covarianza cruzada (intra-scan / entre-scans)
+    if not p["skip_crosscov"]:
+        rows = []
+        for key, g in M.groupby(["source", "doy", "pipeline", "stage", "clase"]):
+            for comp, lab in (("r", "Re(V/I)"), ("ri", "Im(V/I)")):
+                for regime in ("intra_scan", "entre_scans"):
+                    rng = nt.substream(p["seed"], "crosscov", *key, comp, regime)
+                    out = est.cross_covariance(g[comp], g[comp + "_lo"], g.sr, g.sr_lo, g.scan, regime, p["nperm"], rng)
+                    if out:
+                        rows.append(dict(zip(["source", "doy", "pipeline", "stage", "clase"], key), componente=lab, regimen=regime, **out))
+        X = pd.DataFrame(rows)
+        if len(X):
+            X["q_BH"] = est.bh_fdr(np.minimum(X.p_perm, X.p_flip).to_numpy())
+        X.to_csv(os.path.join(outdir, "covarianza_cruzada.csv"), index=False)
+        xi = X[X.clase == "intra"] if len(X) else X
+        res["covarianza_cruzada"] = dict(n_pruebas=int(len(X)), q_lt_0p05=int((X.q_BH < 0.05).sum()) if len(X) else 0,
+                                         mediana_amp_rms_intra={"|".join(map(str, k)): float(v) for k, v in
+                                                                xi.groupby(["source", "regimen", "componente"]).amp_rms.median().items()})
+
+    # --- función de estructura cruzada (intra-sitio)
+    Mi = M[M.clase == "intra"]
+    sf_rows = []
+    for (src, doy, pipe), g in Mi.groupby(["source", "doy", "pipeline"]):
+        g = g.sort_values("jd")
+        t = (g.jd.to_numpy() - g.jd.min()) * 86400.0
+        pairs = est.lag_pairs(t, tau_edges)
+        for comp, lab in (("r", "Re(V/I)"), ("ri", "Im(V/I)")):
+            rng = nt.substream(p["seed"], "sf", src, doy, pipe, comp)
+            T = est.cross_structure_function(t, g[comp].to_numpy(), g[comp + "_lo"].to_numpy(), g.scan.to_numpy(), tau_edges,
+                                             p["nsim"], rng, pairs=pairs)
+            T.insert(0, "componente", lab); T.insert(0, "pipeline", pipe); T.insert(0, "doy", doy); T.insert(0, "source", src)
+            sf_rows.append(T)
+        del pairs
+    SF = pd.concat(sf_rows, ignore_index=True) if sf_rows else pd.DataFrame()
+    SF.to_csv(os.path.join(outdir, "funcion_estructura_cruzada.csv"), index=False)
+
+    # --- control de referencia y cotas
+    C, summ = nt.reference_control(SF, p["target"], p["control"], tuple(p["control_pipelines"]), tau_max_s=p["tau_max_s"])
+    Cim, summ_im = nt.reference_control(SF, p["target"], p["control"], tuple(p["control_pipelines"]), "Im(V/I)", tau_max_s=p["tau_max_s"])
+    C["D_target_Im"] = C.tau_lo_s.map(dict(zip(Cim.tau_lo_s, Cim.D_target)))
+    C.to_csv(os.path.join(outdir, "cotas_objetivo_vs_control.csv"), index=False)
+    res["cotas"] = summ
+    res["cotas"]["control"] = f"{p['control']} ({','.join(p['control_pipelines'])})"
+    res["cotas"]["tabla_rg_c"] = C[C.tau_hi_s <= p["tau_max_s"]][
+        ["tau_lo_s", "tau_hi_s", "tau_en_rg_c", "amp_target_UL95", "amp_UL95_max_por_conjunto"] +
+        [c for c in ("amp_control_rms", "amp_exceso_UL95", "z_target_menos_control", "q_BH") if c in C]].to_dict("records")
+    sel = SF[(SF.componente == "Re(V/I)") & (SF.source == p["target"]) & (SF.tau_hi_s <= p["tau_max_s"])]
+    res["cotas"]["por_conjunto"] = {f"{d}_{pp}": dict(min=float(g.amp_UL95.min()), max=float(g.amp_UL95.max()))
+                                    for (d, pp), g in sel.groupby(["doy", "pipeline"])}
+
+    # --- inyección de ráfagas
+    if not p["skip_injection"]:
+        inj = []
+        a95, flags = {}, {}
+        for (doy, pipe), g in Mi[Mi.source == p["target"]].groupby(["doy", "pipeline"]):
+            g = g.sort_values("jd")
+            t = (g.jd.to_numpy() - g.jd.min()) * 86400.0
+            rng = nt.substream(p["seed"], "inyeccion", doy, pipe)
+            D, info = nt.burst_detection(t, g.r.to_numpy(), g.r_lo.to_numpy(), g.scan.to_numpy(), rng, p["inj_durs_s"],
+                                         p["inj_rates_h"], p["inj_amps"], p["nnull"], p["ninj"])
+            D.insert(0, "pipeline", pipe); D.insert(0, "doy", doy); inj.append(D)
+            a95[f"{doy}_{pipe}"] = info["A95"]
+            flags[f"{doy}_{pipe}"] = info["umbral_superado_sin_inyeccion"]
+        DI = pd.concat(inj, ignore_index=True)
+        DI.to_csv(os.path.join(outdir, "inyeccion_rafagas.csv"), index=False)
+        worst = {}
+        informative = {c: v for c, v in a95.items() if not flags[c]}     # solo conjuntos con nulo no superado
+        for k in next(iter(a95.values())).keys():
+            vals = [v[k] for v in (informative or a95).values()]
+            worst[k] = None if any(v is None for v in vals) else max(vals)
+        res["inyeccion"] = dict(A95_por_conjunto=a95, umbral_superado_sin_inyeccion=flags, A95_peor_conjunto=worst,
+                                nota="A95_peor_conjunto usa solo conjuntos cuyo estadístico observado no supera ya el umbral")
+
+    if p["plots"]:
+        from . import plots
+        plots.vnet_per_scan(S, os.path.join(figdir, "vnet_por_scan.png"))
+        plots.structure_functions(SF, C, os.path.join(figdir, "sf_cruzada_y_cotas.png"), p["target"])
+        plots.quality_panel(dg.artefact_flags(R, p["el_min_deg"], p["snr_drop_frac"]), S, os.path.join(figdir, "calidad.png"))
+        if not p["skip_injection"]:
+            plots.injection_curves(DI, os.path.join(figdir, "inyeccion_rafagas.png"))
+    res["tiempo_s"] = round(time.time() - t0, 1)
+    with open(os.path.join(outdir, "resultados.json"), "w") as fh:
+        json.dump(res, fh, indent=2, ensure_ascii=False, default=_jsonable)
+    return res
+
+
+def _jsonable(o):
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    return str(o)

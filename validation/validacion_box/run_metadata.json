@@ -1,0 +1,190 @@
+{
+  "paquete": "vlbi-pol-audit",
+  "version": "0.1.0",
+  "git": {
+    "commit": "2f5553c5d077e0be9163b536d0b38591acdc45d8",
+    "dirty": false
+  },
+  "comando": [
+    ".venv/bin/vlbi-pol-audit",
+    "audit",
+    "--data",
+    "<DATA>",
+    "--out",
+    "runs/validacion_box"
+  ],
+  "fecha": "2026-11-28T23:36:16-03:00",
+  "host": "<host>",
+  "plataforma": "Linux-6.12.113+-x86_64-with-glibc2.41",
+  "dependencias": {
+    "python": "3.13.5",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.1",
+    "matplotlib": "3.11.2"
+  },
+  "seed": 20261128,
+  "parametros": {
+    "seed": 20261128,
+    "snr_min": 10.0,
+    "target": "SGRA",
+    "control": "M87",
+    "control_pipelines": [
+      "hops"
+    ],
+    "exclude_stage": "zbl",
+    "nperm": 2000,
+    "nsim": 500,
+    "nnull": 300,
+    "ninj": 60,
+    "tau_max_s": 120.0,
+    "el_min_deg": 15.0,
+    "snr_drop_frac": 0.5,
+    "skip_injection": false,
+    "skip_crosscov": false,
+    "plots": true,
+    "pairing": "nearest"
+  },
+  "entradas": [
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April06/ER6_SGRA_2017_096_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "28bf68413c52cbcaa549769fc48a73b5233ed3c39df2227d782b4648e4d9a4bf",
+      "bytes": 838080
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April06/ER6_SGRA_2017_096_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "a69bcf3651c998cd8711255dbaa265ce5da8667a8ae24c8e1bf88959b4e3ed1f",
+      "bytes": 800640
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April07/ER6_SGRA_2017_097_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "57f9ce424ea7e6e69e25c8e5ba24c681ba9b5ec673deb615d9a496123e960409",
+      "bytes": 950400
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April07/ER6_SGRA_2017_097_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "526d08cc794d103e0250e316bac951e70327561e77807d29d4b92eee0120ced2",
+      "bytes": 1088640
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/hops_data/April06/ER6_SGRA_2017_096_hi_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "eed1a91d3dbe0fb04d0c7420fd05b08d76c888f8e6e1f445d346625ecfb83bf9",
+      "bytes": 806400
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/hops_data/April06/ER6_SGRA_2017_096_lo_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "bcd7dcf8503f07eb45a43fe968aafdfb44830c94aec063f9c79868028b57382a",
+      "bytes": 766080
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/hops_data/April07/ER6_SGRA_2017_097_hi_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "dfb0c8ff76444a65de6c7d6cb032a064d771f9955698d4e95987033f35778040",
+      "bytes": 941760
+    },
+    {
+      "path": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/hops_data/April07/ER6_SGRA_2017_097_lo_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "sha256": "5690caebc7a15fb874f5f45782f85dae0bd35da500cb27c8cb98e93e9be95c36",
+      "bytes": 1088640
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April05/SR2_M87_2017_095_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "bb3c00e4beb6005f46ef76973483ebed7fbae3eca9afc3375fc84ea9b9fd5022",
+      "bytes": 527040
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April05/SR2_M87_2017_095_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "1a20613ca6d5b4a1fa1938932066132ec3e99d09a99addafc4ba94a14e4b60e6",
+      "bytes": 521280
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April06/SR2_M87_2017_096_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "508446a506de0eb54e051417b00a9bd9efe603023a7b61297c0d0643d411ae60",
+      "bytes": 812160
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April06/SR2_M87_2017_096_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "e89eea7d42a61d90a797660c0282da2713b57667b693563b567e785028e209e8",
+      "bytes": 774720
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April10/SR2_M87_2017_100_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "7e5dcb16ba9584a3614a87ba6347baa758120e2bddbf62b4bbd20c4ee1dc6d96",
+      "bytes": 256320
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April10/SR2_M87_2017_100_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "9d368785dd319f7490ed603f8521c78290d57c27e82532e8495ecdc105efe2ad",
+      "bytes": 236160
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April11/SR2_M87_2017_101_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "7bc1d6e32a20b50464ef6e065e6a4930ee54fb553b6c123805dc62827c5efc3a",
+      "bytes": 711360
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/casa_data/April11/SR2_M87_2017_101_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits",
+      "sha256": "66d484195999d98e5bd6bd76495914c69f4b7e9783c539d641144eff36c94f9b",
+      "bytes": 688320
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April05/SR2_M87_2017_095_hi_hops_ALMArot.uvfits",
+      "sha256": "26aaff4ec83d6a4bba76c984625acb1ce6756d71d77653961c05679139dc9527",
+      "bytes": 573120
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April05/SR2_M87_2017_095_lo_hops_ALMArot.uvfits",
+      "sha256": "fa2646cf92e0647e493b5d879c0c27704cba055b06090b13d201eca472f7fab6",
+      "bytes": 573120
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April06/SR2_M87_2017_096_hi_hops_ALMArot.uvfits",
+      "sha256": "c0313dc7dfc3041e64e3e8aad6ac3fcd7cc2b3408505da54a6179758b682906d",
+      "bytes": 792000
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April06/SR2_M87_2017_096_lo_hops_ALMArot.uvfits",
+      "sha256": "c5711720e0a5a8549eaeb7cc3ecf59fae201c676735c6cee121ac4604a45c3f4",
+      "bytes": 757440
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April10/SR2_M87_2017_100_hi_hops_ALMArot.uvfits",
+      "sha256": "4ff8316173899f30c2b4df8c6e38a7531d0cd58f387163bae443b305ef6f20da",
+      "bytes": 250560
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April10/SR2_M87_2017_100_lo_hops_ALMArot.uvfits",
+      "sha256": "1d4390ea67db8ecb2ac660159229e8831a40781013611870d18ab343904f5dfc",
+      "bytes": 230400
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April11/SR2_M87_2017_101_hi_hops_ALMArot.uvfits",
+      "sha256": "184c203e275b0abd13ef8112148cec60d4304c7d841ba051de8d088cbf64b842",
+      "bytes": 708480
+    },
+    {
+      "path": "<DATA>/eht-data/m87-polarized/hops_data/April11/SR2_M87_2017_101_lo_hops_ALMArot.uvfits",
+      "sha256": "cdfb0dff2da40ecb7914160c80446d7584b1708e44cccd3fe30b25447c1324fd",
+      "bytes": 656640
+    }
+  ],
+  "estado": "ok",
+  "duplicados_descartados": [
+    {
+      "descartado": "<DATA>/eht-data/sgra-polarized/casa_data/ER6_SGRA_2017_096_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "conservado": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April06/ER6_SGRA_2017_096_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits"
+    },
+    {
+      "descartado": "<DATA>/eht-data/sgra-polarized/casa_data/ER6_SGRA_2017_096_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "conservado": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April06/ER6_SGRA_2017_096_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits"
+    },
+    {
+      "descartado": "<DATA>/eht-data/sgra-polarized/casa_data/ER6_SGRA_2017_097_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "conservado": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April07/ER6_SGRA_2017_097_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits"
+    },
+    {
+      "descartado": "<DATA>/eht-data/sgra-polarized/casa_data/ER6_SGRA_2017_097_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits",
+      "conservado": "<DATA>/Descargas/2024-D02-01-main/2024-D02-01-main/casa_data/April07/ER6_SGRA_2017_097_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits"
+    }
+  ],
+  "nota_sanitizacion": "Rutas absolutas reemplazadas por <DATA> (raíz de los UVFITS públicos EHT 2017: 2024-D02-01 y M87 2017 polarizado) y nombre de host ocultado. SHA-256 y tamaños sin modificar. El campo git.commit corresponde al historial de desarrollo previo a la publicación (el código publicado es idéntico salvo tests/conftest.py, examples/ y documentación)."
+}

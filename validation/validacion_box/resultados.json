@@ -1,0 +1,135 @@
+{
+  "n_registros": 68503,
+  "diagnosticos": {
+    "elevacion_q_lt_0p05": "5/24",
+    "estaciones_q_lt_0p05": "1/24",
+    "frac_low_el": 0.02802796957797469,
+    "frac_snr_drop": 0.004890296775323709,
+    "artefactos_q_lt_0p05": "0/9",
+    "intra_vs_larga_absz_gt3": "14/24"
+  },
+  "n_pares_hi_lo": 29937,
+  "covarianza_cruzada": {
+    "n_pruebas": 130,
+    "q_lt_0p05": 80,
+    "mediana_amp_rms_intra": {
+      "M87|entre_scans|Im(V/I)": 0.009291303993041827,
+      "M87|entre_scans|Re(V/I)": 0.0012064962024100692,
+      "M87|intra_scan|Im(V/I)": 0.0003418856458010198,
+      "M87|intra_scan|Re(V/I)": 0.0013463827831296754,
+      "SGRA|entre_scans|Im(V/I)": 0.002201579827972109,
+      "SGRA|entre_scans|Re(V/I)": 0.0032445310886425054,
+      "SGRA|intra_scan|Im(V/I)": 0.0004772430918591224,
+      "SGRA|intra_scan|Re(V/I)": 0.0007003438398641265
+    }
+  },
+  "cotas": {
+    "tau_rango_s": [
+      10.0,
+      120.0
+    ],
+    "UL95_combinada_min": 0.00035015605598289574,
+    "UL95_combinada_max": 0.0004382405568516927,
+    "UL95_conservadora": 0.0017231532892593576,
+    "UL95_por_conjunto_rango": [
+      0.00039483545865867604,
+      0.0017231532892593576
+    ],
+    "control": "M87 (hops)",
+    "tabla_rg_c": [
+      {
+        "tau_lo_s": 10.0,
+        "tau_hi_s": 30.0,
+        "tau_en_rg_c": 0.8790993885344807,
+        "amp_target_UL95": 0.00035015605598289574,
+        "amp_UL95_max_por_conjunto": 0.0012212054058335588,
+        "amp_control_rms": 0.000855355904062691,
+        "amp_exceso_UL95": 0.0009164041066177864,
+        "z_target_menos_control": -1.7069289948586213,
+        "q_BH": 0.9767130965751687
+      },
+      {
+        "tau_lo_s": 30.0,
+        "tau_hi_s": 60.0,
+        "tau_en_rg_c": 2.153344935102174,
+        "amp_target_UL95": 0.0004382405568516927,
+        "amp_UL95_max_por_conjunto": 0.0013732237829527831,
+        "amp_control_rms": 0.0008647064955469338,
+        "amp_exceso_UL95": 0.0009581532203043862,
+        "z_target_menos_control": -1.2017317243105843,
+        "q_BH": 0.9767130965751687
+      },
+      {
+        "tau_lo_s": 60.0,
+        "tau_hi_s": 120.0,
+        "tau_en_rg_c": 4.306689870204348,
+        "amp_target_UL95": 0.0003879129819690262,
+        "amp_UL95_max_por_conjunto": 0.0017231532892593576,
+        "amp_control_rms": 0.001197888358883491,
+        "amp_exceso_UL95": 0.001154652465376615,
+        "z_target_menos_control": -1.7804117040337355,
+        "q_BH": 0.9767130965751687
+      }
+    ],
+    "por_conjunto": {
+      "96_casa": {
+        "min": 0.00039483545865867604,
+        "max": 0.0007252235759318482
+      },
+      "96_hops": {
+        "min": 0.0004139243537816044,
+        "max": 0.0005400528763837743
+      },
+      "97_casa": {
+        "min": 0.0012212054058335588,
+        "max": 0.0017231532892593576
+      },
+      "97_hops": {
+        "min": 0.0011278117378395877,
+        "max": 0.0013916616140838328
+      }
+    }
+  },
+  "inyeccion": {
+    "A95_por_conjunto": {
+      "96_casa": {
+        "dur20s_rate2h": null,
+        "dur20s_rate10h": 0.004,
+        "dur60s_rate2h": null,
+        "dur60s_rate10h": 0.004
+      },
+      "96_hops": {
+        "dur20s_rate2h": null,
+        "dur20s_rate10h": 0.008,
+        "dur60s_rate2h": null,
+        "dur60s_rate10h": 0.004
+      },
+      "97_casa": {
+        "dur20s_rate2h": 0.0005,
+        "dur20s_rate10h": 0.0005,
+        "dur60s_rate2h": 0.0005,
+        "dur60s_rate10h": 0.0005
+      },
+      "97_hops": {
+        "dur20s_rate2h": 0.0005,
+        "dur20s_rate10h": 0.0005,
+        "dur60s_rate2h": 0.0005,
+        "dur60s_rate10h": 0.0005
+      }
+    },
+    "umbral_superado_sin_inyeccion": {
+      "96_casa": false,
+      "96_hops": false,
+      "97_casa": true,
+      "97_hops": true
+    },
+    "A95_peor_conjunto": {
+      "dur20s_rate2h": null,
+      "dur20s_rate10h": 0.008,
+      "dur60s_rate2h": null,
+      "dur60s_rate10h": 0.004
+    },
+    "nota": "A95_peor_conjunto usa solo conjuntos cuyo estadístico observado no supera ya el umbral"
+  },
+  "tiempo_s": 16.2
+}

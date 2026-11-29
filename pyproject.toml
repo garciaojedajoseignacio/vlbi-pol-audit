@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vlbi-pol-audit"
+dynamic = ["version"]
+description = "Auditoría reproducible de polarización circular (Stokes V con signo) en datos VLBI/EHT: covarianza cruzada hi×lo libre de sesgo, función de estructura cruzada, cotas, control M87* e inyección de ráfagas."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Actimbar SpA" }]
+dependencies = ["numpy>=1.22", "scipy>=1.8", "pandas>=1.4", "matplotlib>=3.5"]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+astropy = ["astropy>=5"]
+
+[project.scripts]
+vlbi-pol-audit = "vlbi_pol_audit.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "vlbi_pol_audit.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
