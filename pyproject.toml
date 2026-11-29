@@ -16,6 +16,11 @@ dependencies = ["numpy>=1.22", "scipy>=1.8", "pandas>=1.4", "matplotlib>=3.5"]
 test = ["pytest>=7"]
 astropy = ["astropy>=5"]
 
+[project.urls]
+Homepage = "https://github.com/garciaojedajoseignacio/vlbi-pol-audit"
+Changelog = "https://github.com/garciaojedajoseignacio/vlbi-pol-audit/blob/main/CHANGELOG.md"
+Viewer = "https://github.com/garciaojedajoseignacio/vlbi-pol-viewer"
+
 [project.scripts]
 vlbi-pol-audit = "vlbi_pol_audit.cli:main"
 

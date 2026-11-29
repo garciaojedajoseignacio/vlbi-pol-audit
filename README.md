@@ -1,30 +1,274 @@
 # vlbi-pol-audit
 
-Auditoría reproducible de **polarización circular (Stokes V con signo)** en datos VLBI/EHT.
-Encapsula los métodos validados en el informe H1′ (`resultados_gaps_H1prima`, 28-nov-2026):
+[![licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+![python](https://img.shields.io/badge/python-3.13%20probado-blue)
 
-| Método | Módulo |
+Herramienta reproducible para **auditar la polarización circular (Stokes V con signo) en datos VLBI/EHT**.
+Mide la *variabilidad* de la fracción circular neta v_net con un estimador **libre de sesgo de ruido**
+(covarianza y función de estructura cruzadas entre las sub-bandas independientes de 227 y 229 GHz), la compara con
+una fuente de control instrumental (M87\*), cuantifica la sensibilidad con inyección y recuperación de ráfagas, y
+produce **cotas superiores** con todos los metadatos necesarios para reproducirlas (semilla, SHA-256 de las entradas,
+versión y commit).
+
+- Resultado de referencia con los datos públicos EHT 2017: **no hay detección**. La rms de δv_net de Sgr A\* en
+  escalas de r_g/c (τ = 10–120 s) es **< 0,035–0,044 %** (95 %, combinada) y **< 0,17 %** en el caso conservador;
+  Sgr A\* no supera al control M87\* en ninguna escala.
+- **Historia del proyecto** (de una hipótesis inicial descartada a esta herramienta): [`docs/HISTORY.md`](docs/HISTORY.md).
+- **Resumen del informe científico H1′**: [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md).
+- **Visor gráfico** de las corridas (HTML estático, sin dependencias):
+  [garciaojedajoseignacio/vlbi-pol-viewer](https://github.com/garciaojedajoseignacio/vlbi-pol-viewer).
+- Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
+
+## Contenido
+
+1. [Requisitos](#requisitos)
+2. [Instalación paso a paso](#instalación-paso-a-paso)
+3. [Datos públicos EHT 2017](#datos-públicos-eht-2017)
+4. [Uso de la línea de comandos](#uso-de-la-línea-de-comandos)
+5. [Pruebas](#pruebas)
+6. [Resultados que produce y dónde quedan](#resultados-que-produce-y-dónde-quedan)
+7. [Visualizar una corrida](#visualizar-una-corrida)
+8. [Qué afirma y qué no](#qué-afirma-y-qué-no)
+9. [Fundamentos](#fundamentos)
+10. [Limitaciones](#limitaciones)
+
+## Requisitos
+
+| | |
 |---|---|
-| Re(V/I) **con signo** (nunca \|V\| como estimador principal) | `estimators.signed_ratio`, `io.finalize` |
-| Covarianza cruzada hi×lo, **libre de sesgo de ruido** | `estimators.cross_covariance` |
-| Función de estructura cruzada D_x(τ) | `estimators.cross_structure_function` |
-| Cotas superiores 95 % a la variabilidad | `estimators.upper_limit`, `summarize_bounds` |
-| M87\* como control instrumental | `null_tests.reference_control` |
-| Inyección/recuperación de ráfagas con semilla fija | `null_tests.burst_detection`, `recover_burst` |
-| Calidad: elevación, estaciones, caídas de S/N_I, intra-sitio vs largas | `diagnostics` |
+| Sistema | Linux (probado en Debian 13 y antiX Linux); debería funcionar en macOS/Windows con Python, sin probar |
+| Python | **≥ 3.9** declarado; **probado con Python 3.13.5** |
+| Dependencias | numpy, scipy, pandas, matplotlib (probado con numpy 2.5, scipy 1.18, pandas 3.1, matplotlib 3.11). Para pruebas: pytest. Opcional: astropy (solo para contrastar el lector UVFITS propio) |
+| RAM | ~**250 MB** de pico en la auditoría completa de los 24 UVFITS públicos (funciona en un equipo de 1,8 GB) |
+| Disco | ~**420 MB** el entorno virtual; ~20 MB los datos públicos; ~2–6 MB cada corrida |
+| CPU / tiempo | la auditoría completa tarda ~20 s en un equipo de escritorio y ~2 min en un portátil antiguo de 2 núcleos |
 
-Dependencias del núcleo: numpy, scipy, pandas, matplotlib. **No requiere astropy**: el UVFITS se lee
-con un lector FITS mínimo propio (`fitsio.py`), contrastado en los tests contra astropy cuando está instalado.
+No requiere astropy, CASA ni eht-imaging: los UVFITS se leen con un lector FITS mínimo propio (`fitsio.py`).
 
-## Contexto científico (lo que la herramienta **no** afirma)
+## Instalación paso a paso
 
-- El estimador de varianza cruzada entre sub-bandas es libre de sesgo de ruido (ver abajo y `tests/`).
-- Las cotas a la variabilidad de v_net de Sgr A\* en escalas de r_g/c (≈20 s) son ~0,03–0,16 % (informe H1′).
-- Los picos antiguos de \|V/I\| no sobreviven al uso de V con signo ni a los controles.
+```bash
+# 1. Clonar el repositorio
+git clone https://github.com/garciaojedajoseignacio/vlbi-pol-audit.git
+cd vlbi-pol-audit
+
+# 2. Crear y activar un entorno virtual
+python3 -m venv .venv
+source .venv/bin/activate            # en Windows: .venv\Scripts\activate
+
+# 3. Instalar en modo editable, con las dependencias de prueba
+python -m pip install --upgrade pip
+pip install -e ".[test]"              # opcional: pip install -e ".[test,astropy]"
+
+# 4. Comprobar la instalación
+vlbi-pol-audit --version
+pytest                                # ver "Pruebas"
+vlbi-pol-audit selftest --out runs/selftest
+python examples/synthetic_example.py  # ejemplo con datos sintéticos, sin UVFITS
+```
+
+Si su distribución no trae `venv` (Debian/Ubuntu/antiX): `sudo apt install python3-venv`.
+
+## Datos públicos EHT 2017
+
+Los datos **no** se incluyen en el repositorio. Se usan dos productos públicos de la colaboración EHT, cada uno con
+bandas hi/lo y pipelines CASA y HOPS (UVFITS de 10 s):
+
+| Producto | Fuente | Archivos | Repositorio | DOI |
+|---|---|---|---|---|
+| `2024-D02-01` | Sgr A\* polarimétrico, 6–7 abr 2017 | 8 UVFITS (~7 MB) | <https://github.com/eventhorizontelescope/2024-D02-01> | [10.25739/k39c-mh27](https://doi.org/10.25739/k39c-mh27) |
+| `2023-D01-01` | M87\* polarimétrico, 5, 6, 10, 11 abr 2017 | 24 UVFITS (~12 MB) | <https://github.com/eventhorizontelescope/2023-D01-01> | [10.25739/q46m-m857](https://doi.org/10.25739/q46m-m857) |
+
+Índice general de productos: <https://eventhorizontelescope.org/for-astronomers/data>. Respete la licencia y las
+citas indicadas en el README de cada producto (EHT Collaboration 2024, ApJL 964, L25; EHT Collaboration 2023,
+ApJL 957, L20).
+
+```bash
+# dentro de vlbi-pol-audit/ (la carpeta data/ está en .gitignore)
+git clone --depth 1 https://github.com/eventhorizontelescope/2024-D02-01.git data/2024-D02-01
+git clone --depth 1 https://github.com/eventhorizontelescope/2023-D01-01.git data/2023-D01-01
+```
+
+## Uso de la línea de comandos
+
+```bash
+# auditoría completa: Sgr A* como objetivo y M87* (HOPS) como control
+vlbi-pol-audit -v audit --data data/2024-D02-01 data/2023-D01-01 --out runs/eht2017
+
+# además, exportar la serie por visibilidad para el visor (opcional)
+vlbi-pol-audit audit --data data --out runs/eht2017_series --export-series
+
+# reproducir el emparejamiento hi/lo exacto del informe H1' (solo para comparación)
+vlbi-pol-audit audit --data data --out runs/legacy --pairing legacy_round
+
+# autoverificación sintética (sin datos, segundos)
+vlbi-pol-audit selftest --out runs/selftest
+```
+
+`--data` acepta una o más carpetas y busca `*.uvfits` de forma recursiva; las copias idénticas se descartan por
+SHA-256 y se registran en `run_metadata.json`. Por defecto se excluye la etapa HOPS `zbl` de M87\*
+(`--exclude-stage zbl`). La auditoría también acepta CSV por visibilidad (`--csv`) con las columnas
+`source, band (hi|lo), jd, st1, st2, u, v, I_re, I_im, V_re, V_im, sigma_I` (opcionales: `sigma_V, el1, el2, pipeline,
+stage, doy, scan, file, freq_GHz`); **V debe venir con signo** (se rechaza un CSV con |V|).
+
+Ayuda completa (salida real de la versión 0.2.0):
+
+```text
+$ vlbi-pol-audit -h
+usage: vlbi-pol-audit [-h] [--version] [-v] {audit,selftest} ...
+
+Auditoría de Stokes V con signo (VLBI/EHT).
+
+positional arguments:
+  {audit,selftest}
+    audit           auditoría completa sobre UVFITS (y/o CSV)
+    selftest        autoverificación sintética (sin datos)
+
+options:
+  -h, --help        show this help message and exit
+  --version         show program's version number and exit
+  -v, --verbose     registro detallado (INFO) del progreso
+
+Ejemplos:
+  vlbi-pol-audit selftest --out runs/selftest
+  vlbi-pol-audit -v audit --data 2024-D02-01 2023-D01-01 --out runs/eht2017
+Ayuda de cada subcomando: vlbi-pol-audit audit -h
+
+$ vlbi-pol-audit audit -h
+usage: vlbi-pol-audit audit [-h] [--data DATA [DATA ...]] [--csv [CSV ...]] --out OUT [--seed SEED]
+                            [--target TARGET] [--control CONTROL]
+                            [--control-pipelines CONTROL_PIPELINES [CONTROL_PIPELINES ...]]
+                            [--exclude-stage EXCLUDE_STAGE] [--snr-min SNR_MIN] [--nperm NPERM]
+                            [--nsim NSIM] [--nnull NNULL] [--ninj NINJ] [--tau-max TAU_MAX]
+                            [--el-min EL_MIN] [--snr-drop-frac SNR_DROP_FRAC] [--skip-injection]
+                            [--skip-crosscov] [--no-plots] [--pairing {nearest,legacy_round}]
+                            [--export-series] [--series-max-per-group SERIES_MAX_PER_GROUP]
+
+options:
+  -h, --help            show this help message and exit
+  --data DATA [DATA ...]
+                        directorios donde buscar *.uvfits (recursivo, deduplicado)
+  --csv [CSV ...]       CSV por visibilidad con V con signo (ver README)
+  --out OUT             carpeta de salida de la corrida (se crea si no existe)
+  --seed SEED           semilla maestra de todas las pruebas Monte Carlo (def. 20261128)
+  --target TARGET       fuente objetivo según el nombre del UVFITS (def. SGRA)
+  --control CONTROL     fuente de control instrumental (def. M87)
+  --control-pipelines CONTROL_PIPELINES [CONTROL_PIPELINES ...]
+                        pipelines del control (def. hops)
+  --exclude-stage EXCLUDE_STAGE
+                        regex de etapas a excluir ('' para ninguna)
+  --snr-min SNR_MIN     corte de calidad sobre S/N de Stokes I (nunca sobre V; def. 10)
+  --nperm NPERM         permutaciones/inversiones del nulo de covarianza cruzada (def. 2000)
+  --nsim NSIM           realizaciones del nulo de la función de estructura (def. 500)
+  --nnull NNULL         realizaciones del nulo de ráfagas (def. 300)
+  --ninj NINJ           inyecciones por amplitud/duración/tasa (def. 60)
+  --tau-max TAU_MAX     tau máx [s] para el resumen en escalas de r_g/c
+  --el-min EL_MIN       umbral de baja elevación [grados] para diagnósticos (def. 15)
+  --snr-drop-frac SNR_DROP_FRAC
+                        caída relativa de S/N_I que marca artefacto (def. 0.5)
+  --skip-injection      omitir inyección/recuperación de ráfagas
+  --skip-crosscov       omitir la covarianza cruzada por grupo
+  --no-plots            no generar figuras PNG
+  --pairing {nearest,legacy_round}
+                        emparejamiento hi/lo: 'nearest' (recomendado) o 'legacy_round' (reproduce el informe
+                        H1')
+  --export-series       exporta además series_hi_lo.csv (Re(V/I) con signo por visibilidad, pares hi/lo)
+                        para el visor
+  --series-max-per-group SERIES_MAX_PER_GROUP
+                        diezmado determinista de series_hi_lo.csv por (fuente, día, pipeline, clase); 0 =
+                        sin diezmar
+
+$ vlbi-pol-audit selftest -h
+usage: vlbi-pol-audit selftest [-h] --out OUT [--seed SEED] [--n-seeds N_SEEDS]
+
+options:
+  -h, --help         show this help message and exit
+  --out OUT          carpeta de salida (selftest.json + run_metadata.json)
+  --seed SEED        semilla (def. 20261128)
+  --n-seeds N_SEEDS  número de pistas sintéticas del nulo V=0 (def. 200)
+```
+
+Ejemplos listos para ejecutar: `examples/synthetic_example.py` (nulo V = 0, función de estructura cruzada y
+recuperación de una ráfaga con datos sintéticos) y `examples/cli_example.sh` (selftest + auditoría completa; usa
+`DATA=data` por defecto).
+
+## Pruebas
+
+```bash
+pytest                                  # 23 pasan y 1 se omite si no hay UVFITS reales
+VPA_DATA=data pytest                    # incluye la prueba del lector con un UVFITS real (24 pasan)
+```
+
+Las pruebas cubren: convergencia a cero sin sesgo positivo del estimador cruzado con ruido puro (V = 0, 300
+semillas), inyección y recuperación de ráfagas (amplitud ±20 %, duración ±20 s), detección de artefactos de baja
+elevación y caídas de S/N_I, lectura/validación de UVFITS y CSV, la CLI (`run_metadata.json` se escribe también si
+la corrida falla) y la exportación opcional `--export-series`.
+
+## Resultados que produce y dónde quedan
+
+Todo queda en la carpeta indicada con `--out` (por ejemplo `runs/eht2017/`; `runs/` está en `.gitignore`):
+
+```text
+runs/eht2017/
+├── run_metadata.json               siempre (también si falla): fecha, host, plataforma, comando, parámetros, semilla,
+│                                   ruta + SHA-256 + tamaño de cada entrada, duplicados descartados, versión del
+│                                   paquete, commit git (y si el árbol tenía cambios), versiones de dependencias, estado
+├── resultados.json                 resumen: diagnósticos, n de pares hi/lo, covarianza cruzada, cotas (combinada,
+│                                   por conjunto, conservadora, tabla en escalas de r_g/c) e inyección (A95)
+├── cotas_objetivo_vs_control.csv   por bin de τ: D_x objetivo y control, rms, UL95, z, p unilateral, q_BH
+├── funcion_estructura_cruzada.csv  D_x(τ) por fuente × día × pipeline × componente (Re/Im), nulo y UL95
+├── covarianza_cruzada.csv          C_x hi×lo por grupo, régimen (intra-scan / entre scans), p de permutación e
+│                                   inversión de signo, q_BH
+├── inyeccion_rafagas.csv           fracción de detección por duración, tasa y amplitud; umbral y p del observado
+├── medias_por_scan.csv             Re/Im(V/I) con signo por scan, banda y clase de baseline; elevación, S/N_I, estaciones
+├── medias_por_archivo_clase.csv    v_net por archivo y clase (intra-sitio, corta, larga) con χ²ν
+├── diag_elevacion.csv              correlación V–elevación por archivo
+├── diag_estaciones_por_scan.csv    estaciones presentes/faltantes por scan
+├── diag_estaciones_vs_v.csv        correlación V–número de estaciones
+├── diag_artefactos.csv             asociación de V con baja elevación y caídas de S/N_I
+├── diag_intra_vs_larga.csv         diferencia intra-sitio − líneas largas por archivo
+├── inventario.csv                  visibilidades leídas y aceptadas, estaciones y scans por archivo
+├── series_hi_lo.csv                (solo con --export-series) pares hi/lo por visibilidad con V/I con signo
+└── figuras/
+    ├── vnet_por_scan.png           v_net por scan
+    ├── sf_cruzada_y_cotas.png      funciones de estructura cruzadas y cotas vs τ
+    ├── calidad.png                 diagnósticos de calidad
+    └── inyeccion_rafagas.png       curvas de inyección y recuperación
+```
+
+La CLI imprime al final un resumen JSON con la carpeta de salida, las cotas y los A95. `selftest` escribe
+`selftest.json` y `run_metadata.json`.
+
+`validation/validacion_box/` contiene el resumen de la corrida de validación sobre los 24 UVFITS públicos (rutas
+reemplazadas por `<DATA>` y host anonimizado; SHA-256 intactos para verificar que se usan los mismos archivos).
+Resultado (τ = 10–120 s ≈ 0,5–6 r_g/c de Sgr A\*): cota 95 % a la rms de δv_net **0,035–0,044 % combinada**,
+0,039–0,172 % por conjunto, **< 0,17 % conservadora**; Sgr A\* nunca supera al control M87\* HOPS
+(q_BH ≥ 0,39 en las 11 escalas de 10 s a 10 h, z ≤ 1,8; q_BH = 0,98 en τ ≤ 120 s). Una segunda corrida en otra máquina, con las mismas entradas
+por SHA-256, dio resultados idénticos bit a bit.
+
+## Visualizar una corrida
+
+El visor [**vlbi-pol-viewer**](https://github.com/garciaojedajoseignacio/vlbi-pol-viewer) muestra cualquier carpeta
+de salida (resumen y veredicto, series temporales de V/I con signo con elevación y S/N_I, hi vs lo, objetivo vs
+control, inyección y figuras) sin reprocesar los UVFITS. Usa solo la biblioteca estándar de Python y un navegador:
+
+```bash
+pip install git+https://github.com/garciaojedajoseignacio/vlbi-pol-viewer.git
+vlbi-pol-viewer build runs/eht2017 -o sitio_eht2017
+firefox sitio_eht2017/index.html
+```
+
+## Qué afirma y qué no
+
+- El estimador de varianza cruzada entre sub-bandas es libre de sesgo de ruido (ver Fundamentos y `tests/`).
+- Las cifras son **cotas superiores** a la variabilidad de v_net que sobrevive a la calibración; ningún resultado de
+  esta herramienta es una detección de pares, gaps ni de la hipótesis H1′.
 - **El v_net absoluto no es medible de forma fiable** con los productos públicos EHT 2017 por sistemáticos de
-  calibración R/L (el signo cambia entre sub-bandas en 13 de 16 pares). Solo la *variabilidad* dentro de un
-  mismo conjunto es accesible, y con un piso instrumental (M87\*).
-- Ningún resultado de esta herramienta es una detección de pares/gaps (H1′): son cotas.
+  calibración R/L (el signo cambia entre sub-bandas en 13 de 16 pares). Solo la *variabilidad* dentro de un mismo
+  conjunto es accesible, y con un piso instrumental (M87\*).
+- Con 227/229 GHz no hay palanca espectral para probar la dependencia λ³; los productos no incluyen calibradores
+  (3C 279, OJ 287) para una prueba nula externa; episodios de gaps incoherentes entre muchas celdas no quedan acotados.
+- Detalles y contexto: [`docs/HISTORY.md`](docs/HISTORY.md).
 
 ## Fundamentos
 
@@ -94,78 +338,7 @@ por filtro adaptado, con la amplitud cruzada sign·√(A_hi A_lo).
 Cada prueba Monte Carlo usa un generador `SeedSequence([seed, crc32(clave)])` (clave = tipo de prueba, fuente,
 día, pipeline, componente): el resultado no depende del orden de ejecución ni de qué subconjuntos se corran.
 
-## Instalación reproducible
-
-Requiere Python ≥ 3.9. Probado con Python 3.13, numpy 2.5, scipy 1.18, pandas 3.1, matplotlib 3.11
-(Debian 13 y antiX Linux, 1,8 GB de RAM: la auditoría completa usa ~250 MB).
-
-```bash
-git clone https://github.com/garciaojedajoseignacio/vlbi-pol-audit.git
-cd vlbi-pol-audit
-python3 -m venv .venv
-.venv/bin/pip install -e ".[test]"          # opcional: ".[test,astropy]" para contrastar el lector UVFITS
-.venv/bin/pytest                             # 22 pruebas; la de UVFITS real se omite si no hay datos
-```
-
-Para que `pytest` también pruebe el lector con un UVFITS real, defina `VPA_DATA=/ruta/a/los/uvfits`.
-
-### Datos
-
-Productos públicos EHT 2017 (no incluidos en el repositorio):
-- Sgr A\* polarimétrico: EHT Collaboration 2024, data release `2024-D02-01` (bandas hi/lo, pipelines CASA y HOPS).
-- M87\* polarimétrico 2017 (EHT Collaboration 2021/2023), bandas hi/lo, CASA y HOPS.
-
-### Corrida de auditoría
-
-```bash
-.venv/bin/vlbi-pol-audit -v audit --data /ruta/a/los/uvfits --out runs/validacion --seed 20261128
-```
-
-### Ejemplos
-
-- `examples/synthetic_example.py`: nulo V = 0, función de estructura cruzada y recuperación de una ráfaga, con
-  datos sintéticos (no requiere UVFITS).
-- `examples/cli_example.sh`: `selftest` y auditoría completa por CLI.
-
-### Validación incluida
-
-`validation/validacion_box/` contiene el resumen de la corrida de validación sobre los 24 UVFITS públicos
-(Sgr A\* + M87\*): `resultados.json`, `cotas_objetivo_vs_control.csv`, `funcion_estructura_cruzada.csv`,
-`covarianza_cruzada.csv`, `inyeccion_rafagas.csv`, `inventario.csv` y `run_metadata.json` (rutas reemplazadas
-por `<DATA>`; SHA-256 de cada entrada intactos para verificar que se usan los mismos archivos).
-
-Resultado (τ = 10–120 s ≈ 0,5–6 r_g/c de Sgr A\*, emparejamiento `nearest`): cota 95 % a la rms de δv_net
-**0,035–0,044 % combinada**, 0,039–0,172 % por conjunto, **< 0,17 % conservadora**; Sgr A\* nunca supera al control
-M87\* HOPS (z ≤ 1,8; q_BH ≥ 0,40). Con `--pairing legacy_round` se reproducen las cifras del informe H1′
-(0,031–0,053 % combinada, < 0,16 % conservadora). **No hay detecciones.** Una segunda corrida en otra máquina
-(antiX, mismas entradas por SHA-256) dio resultados idénticos bit a bit.
-
-## Uso
-
-```bash
-# auditoría completa (busca *.uvfits recursivamente; deduplica copias idénticas por SHA-256)
-vlbi-pol-audit -v audit --data ~/eht-data ~/Descargas/2024-D02-01-main --out runs/2017
-
-# reproducir bit a bit el emparejamiento del informe H1' (ver "Diferencias con el informe")
-vlbi-pol-audit audit --data ... --out runs/legacy --pairing legacy_round
-
-# autoverificación sin datos
-vlbi-pol-audit selftest --out runs/selftest
-```
-
-Opciones: `--target SGRA --control M87 --control-pipelines hops --exclude-stage zbl --snr-min 10 --seed 20261128
---nperm 2000 --nsim 500 --nnull 300 --ninj 60 --tau-max 120 --el-min 15 --snr-drop-frac 0.5 --skip-injection
---skip-crosscov --no-plots`. También acepta `--csv` con columnas `source, band (hi|lo), jd, st1, st2, u, v, I_re,
-I_im, V_re, V_im, sigma_I` (opcionales: `sigma_V, el1, el2, pipeline, stage, doy, scan, file, freq_GHz`); V debe venir
-con signo.
-
-Salidas en `--out`: `run_metadata.json` (siempre, también si falla: fecha, comando, parámetros, semilla, SHA-256 y
-tamaño de cada entrada, duplicados descartados, versión, commit git y si el árbol está sucio, versiones de
-dependencias), `resultados.json`, `inventario.csv`, `medias_por_archivo_clase.csv`, `medias_por_scan.csv`,
-`covarianza_cruzada.csv`, `funcion_estructura_cruzada.csv`, `cotas_objetivo_vs_control.csv`, `inyeccion_rafagas.csv`,
-`diag_*.csv` y `figuras/*.png`.
-
-## Diferencias con el informe H1′
+## Emparejamiento hi/lo: diferencia con el informe H1′
 
 El informe emparejaba hi/lo con `round(jd·86400/10)`. Las marcas de tiempo EHT 2017 caen en x5,000 s (±1 ms),
 justo en el borde del redondeo: registros vecinos colisionaban en el mismo "tick" y el join generaba productos
@@ -185,3 +358,12 @@ reproduce el informe (mismos n_pares y D_x a 10⁻⁵ relativo). Las cotas cambi
 - La traducción a carga de pares (f·ε < A_95/|v̄|) depende de un modelo de juguete y de supuestos de coherencia
   (ver informe H1′ §3.6); no forma parte del núcleo.
 - `recover_burst` supone una sola ráfaga cuadrada contenida en tiempo observado (no en huecos entre scans).
+
+## Cómo citar
+
+Si usa esta herramienta, cite el repositorio (versión y commit, que quedan en `run_metadata.json`) y los productos de
+datos EHT originales con sus DOI.
+
+## Licencia
+
+MIT (ver [`LICENSE`](LICENSE)).
