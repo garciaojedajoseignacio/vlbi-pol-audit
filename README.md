@@ -105,8 +105,10 @@ vlbi-pol-audit audit --data data --out runs/legacy --pairing legacy_round
 vlbi-pol-audit selftest --out runs/selftest
 ```
 
-`--data` acepta una o más carpetas y busca `*.uvfits` de forma recursiva; las copias idénticas se descartan por
-SHA-256 y se registran en `run_metadata.json`. Por defecto se excluye la etapa HOPS `zbl` de M87\*
+`--data` acepta una o más carpetas y busca `*.uvfits` de forma recursiva (incluyendo nombres de calibradores con `-` y `+`,
+p. ej. `J1924-2914`, `0851+202`); las copias idénticas se descartan por SHA-256 y se registran en `run_metadata.json`.
+Con `--sf-class intra|corta|larga` (por defecto `intra`) se puede elegir la clase de baseline para la función de estructura
+e inyección cuando un calibrador no tenga pares intra-sitio (`AA-AP`). Por defecto se excluye la etapa HOPS `zbl` de M87\*
 (`--exclude-stage zbl`). La auditoría también acepta CSV por visibilidad (`--csv`) con las columnas
 `source, band (hi|lo), jd, st1, st2, u, v, I_re, I_im, V_re, V_im, sigma_I` (opcionales: `sigma_V, el1, el2, pipeline,
 stage, doy, scan, file, freq_GHz`); **V debe venir con signo** (se rechaza un CSV con |V|).

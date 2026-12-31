@@ -56,7 +56,7 @@ def cmd_audit(a):
                   control_pipelines=a.control_pipelines, exclude_stage=a.exclude_stage or None, nperm=a.nperm, nsim=a.nsim,
                   nnull=a.nnull, ninj=a.ninj, tau_max_s=a.tau_max, el_min_deg=a.el_min, snr_drop_frac=a.snr_drop_frac,
                   skip_injection=a.skip_injection, skip_crosscov=a.skip_crosscov, plots=not a.no_plots,
-                  pairing=a.pairing, export_series=a.export_series, series_max_per_group=a.series_max_per_group)
+                  pairing=a.pairing, export_series=a.export_series, series_max_per_group=a.series_max_per_group, sf_class=a.sf_class)
     inputs, extra = [], {}
     try:
         inv = vio.discover_uvfits(a.data, {params["target"], params["control"]}, params["exclude_stage"])
@@ -132,6 +132,8 @@ def main(argv=None):
     au.add_argument("--no-plots", action="store_true", help="no generar figuras PNG")
     au.add_argument("--pairing", choices=["nearest", "legacy_round"], default="nearest",
                     help="emparejamiento hi/lo: 'nearest' (recomendado) o 'legacy_round' (reproduce el informe H1')")
+    au.add_argument("--sf-class", choices=["intra", "corta", "larga"], default="intra",
+                    help="clase de baseline para función de estructura e inyección (def. intra; útil si un calibrador carece de AA-AP)")
     au.add_argument("--export-series", action="store_true",
                     help="exporta además series_hi_lo.csv (Re(V/I) con signo por visibilidad, pares hi/lo) para el visor")
     au.add_argument("--series-max-per-group", type=int, default=2000,

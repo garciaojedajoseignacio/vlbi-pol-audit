@@ -10,12 +10,15 @@ ambas bandas salvo el factor de conversión de Faraday (229/227)^-3 ≈ 0.974, c
 """
 from __future__ import annotations
 
+import logging
 import zlib
 
 import numpy as np
 import pandas as pd
 
-from .estimators import lag_pairs, summarize_bounds
+from .estimators import EXACT_FLIP_MAX_SCANS, lag_pairs, summarize_bounds
+
+log = logging.getLogger("vlbi_pol_audit")
 
 FARADAY_HI_LO = 0.974   # (229/227)^-3, conversión de Faraday en régimen delgado (informe H1')
 
@@ -26,11 +29,23 @@ def substream(seed, *key):
     return np.random.default_rng(np.random.SeedSequence([int(seed), k]))
 
 
+def exact_sign_flips(n_scans):
+    """Enumera exactamente las 2^n_scans combinaciones de signos {-1, +1} (para n_scans <= 9)."""
+    n_scans = int(n_scans)
+    if n_scans < 1 or n_scans > EXACT_FLIP_MAX_SCANS:
+        raise ValueError(f"n_scans debe estar entre 1 y {EXACT_FLIP_MAX_SCANS} (recibido {n_scans})")
+    idx = np.arange(1 << n_scans, dtype=np.uint32)[:, None]
+    bits = (idx >> np.arange(n_scans, dtype=np.uint32)) & 1
+    return np.where(bits, 1.0, -1.0)
+
+
 def reference_control(sf, target="SGRA", control="M87", control_pipelines=("hops",), component="Re(V/I)",
                       rg_c_s=None, tau_max_s=120.0):
     """Compara D_x(tau) de la fuente objetivo con el control (combinación 1/sd^2 entre conjuntos) y produce
     las cotas: combinada, conservadora (máximo por conjunto) y en exceso del control."""
     from .estimators import RG_C_S
+    if sf is None or len(sf) == 0 or "componente" not in sf.columns:
+        return summarize_bounds(pd.DataFrame(), pd.DataFrame(), rg_c_s or RG_C_S.get(target, np.nan), tau_max_s)
     s = sf[sf.componente == component]
     tgt = s[s.source == target]
     ctl = s[(s.source == control) & (s.pipeline.isin(control_pipelines))]
@@ -60,8 +75,18 @@ def burst_detection(t, a, b, scan, rng, durs=(20.0, 60.0), rates=(2.0, 10.0),
     i, j, _ = lag_pairs(t, np.array(tau_window))
     pairs = (i, j)
     usc, inv = np.unique(np.asarray(scan), return_inverse=True)
-    null = np.array([_stat(a0 * rng.choice([-1., 1.], len(usc))[inv], b0, pairs) for _ in range(nnull)])
+    n_scans = len(usc)
+    if n_scans <= EXACT_FLIP_MAX_SCANS:
+        signs = exact_sign_flips(n_scans)
+        log.warning("burst_detection: N_scan=%d <= %d; se enumeran exactamente las %d combinaciones de signo",
+                    n_scans, EXACT_FLIP_MAX_SCANS, len(signs))
+        null = np.array([_stat(a0 * s[inv], b0, pairs) for s in signs])
+        exact_null = True
+    else:
+        null = np.array([_stat(a0 * rng.choice([-1., 1.], n_scans)[inv], b0, pairs) for _ in range(nnull)])
+        exact_null = False
     thr = float(np.percentile(null, 95)); obs = _stat(a0, b0, pairs)
+    p_obs = float(np.mean(null >= obs)) if exact_null else float((1 + np.sum(null >= obs)) / (nnull + 1))
     T = t.max()
     rows = []
     for dur in durs:
@@ -73,16 +98,16 @@ def burst_detection(t, a, b, scan, rng, durs=(20.0, 60.0), rates=(2.0, 10.0),
                     s -= s.mean()
                     det += _stat(a0 + s, b0 + faraday * s, pairs) > thr
                 rows.append(dict(dur_s=dur, rate_h=rate, A=A, frac_detect=det / ninj, obs=obs, thr95=thr,
-                                 p_obs=(1 + np.sum(null >= obs)) / (nnull + 1)))
+                                 p_obs=p_obs))
     D = pd.DataFrame(rows)
     a95 = {}
     for (dur, rate), g in D.groupby(["dur_s", "rate_h"]):
         ok = g[g.frac_detect >= 0.95]
         a95[f"dur{dur:g}s_rate{rate:g}h"] = float(ok.A.min()) if len(ok) else None
-    p_obs = float((1 + np.sum(null >= obs)) / (nnull + 1))
     # Si los datos SIN inyección ya superan el umbral (p_obs < 0.05), A_95 no es informativo (cualquier
     # amplitud 'se detecta'): se marca para que no se use como cota de sensibilidad.
-    return D, dict(obs=obs, thr95=thr, p_obs=p_obs, umbral_superado_sin_inyeccion=bool(obs > thr), A95=a95)
+    return D, dict(obs=obs, thr95=thr, p_obs=p_obs, umbral_superado_sin_inyeccion=bool(obs > thr), A95=a95,
+                   nulo_exacto=exact_null, n_scans=n_scans)
 
 
 def recover_burst(t, a, b, sa, sb, dur_grid=None, step_s=None):

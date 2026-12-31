@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import glob
 import hashlib
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -25,13 +26,15 @@ import pandas as pd
 
 from . import fitsio
 
+log = logging.getLogger("vlbi_pol_audit")
+
 INTRA_SITE = frozenset({"AA-AP", "AP-AA", "SM-JC", "JC-SM"})   # ALMA-APEX, SMA-JCMT
 SHORT_UV_LAMBDA = 2e9                                           # 'corta' si |uv| < 2 Gλ
 SNRI_MIN_DEFAULT = 10.0
 SCAN_GAP_S = 60.0
 PAIR_GRID_S = 10.0
 
-NAME_RE = re.compile(r"(?P<tag>[A-Z0-9]+)_(?P<source>[A-Z0-9]+)_(?P<year>\d{4})_(?P<doy>\d{3})_(?P<band>hi|lo)_"
+NAME_RE = re.compile(r"(?P<tag>[A-Z0-9]+)_(?P<source>[A-Z0-9+-]+)_(?P<year>\d{4})_(?P<doy>\d{3})_(?P<band>hi|lo)_"
                      r"(?P<pipeline>casa|hops|aips)_(?P<stage>.+)\.uvfits$", re.IGNORECASE)
 
 CSV_REQUIRED = ("source", "band", "jd", "st1", "st2", "u", "v", "I_re", "I_im", "V_re", "V_im", "sigma_I")
@@ -73,16 +76,20 @@ def discover_uvfits(roots, sources=None, exclude_stage_regex=None):
             try:
                 meta = parse_name(p)
             except ValueError:
+                log.warning("UVFITS descartado (nombre no reconocido): %s", p)
                 continue
             if sources and meta["source"] not in sources:
+                log.warning("UVFITS descartado (fuente %s fuera de %s): %s", meta["source"], sorted(sources), p)
                 continue
             if exclude_stage_regex and re.search(exclude_stage_regex, meta["stage"]):
+                log.warning("UVFITS descartado (etapa '%s' excluida por '%s'): %s", meta["stage"], exclude_stage_regex, p)
                 continue
             h = sha256(p)
             if meta["file"] in seen_name:
                 kept = seen_name[meta["file"]]
                 if hashes[kept] != h:
                     raise ValueError(f"mismo nombre, contenido distinto: {p} vs {kept}")
+                log.warning("UVFITS descartado (duplicado SHA-256 de %s): %s", kept, p)
                 dups.append((p, kept))
                 continue
             seen_name[meta["file"]] = p
@@ -138,6 +145,16 @@ def baseline_class(bl, uvdist, short_uv=SHORT_UV_LAMBDA):
 
 
 # ---------------------------------------------------------------- UVFITS
+def _find_axis(hd, name):
+    """Devuelve el índice FITS k (2..NAXIS) cuyo CTYPEk coincide con name (o empieza por name-), o None."""
+    target = name.upper()
+    for k in range(2, hd["NAXIS"] + 1):
+        ct = str(hd.get(f"CTYPE{k}", "")).strip().upper()
+        if ct == target or ct.startswith(target + "-"):
+            return k
+    return None
+
+
 def read_uvfits(path, backend="numpy"):
     """Lee un UVFITS EHT (1 IF, 1 canal, 4 productos) -> DataFrame canónico (sin cortes de S/N).
     backend='numpy' (lector propio, sin astropy) o 'astropy' (contraste)."""
@@ -159,16 +176,32 @@ def read_uvfits(path, backend="numpy"):
         if "AIPS AN" not in ext:
             raise ValueError(f"{path}: falta tabla AIPS AN")
         ant = fitsio.parse_bintable(*ext["AIPS AN"])
-    # validación de ejes
-    stokes_axis = [k for k in range(2, hd["NAXIS"] + 1) if str(hd.get(f"CTYPE{k}", "")).strip() == "STOKES"]
-    if not stokes_axis or hd.get(f"CRVAL{stokes_axis[0]}") != -1 or hd.get(f"CDELT{stokes_axis[0]}") != -1:
+    # validación de ejes por CTYPEk
+    stokes_ax = _find_axis(hd, "STOKES")
+    if stokes_ax is None or hd.get(f"CRVAL{stokes_ax}") != -1 or hd.get(f"CDELT{stokes_ax}") != -1:
         raise ValueError(f"{path}: eje STOKES distinto de RR,LL,RL,LR")
+    freq_ax = _find_axis(hd, "FREQ")
+    ra_ax = _find_axis(hd, "RA")
+    dec_ax = _find_axis(hd, "DEC")
+    if_ax = _find_axis(hd, "IF")
+    for ax_name, ax in (("FREQ", freq_ax), ("RA", ra_ax), ("DEC", dec_ax)):
+        if ax is None or f"CRVAL{ax}" not in hd:
+            raise ValueError(f"{path}: falta eje {ax_name} (CTYPEk/CRVALk) en el header UVFITS")
+    n_chan = int(hd.get(f"NAXIS{freq_ax}", 1))
+    n_if = int(hd.get(f"NAXIS{if_ax}", 1)) if if_ax is not None else 1
+    if n_chan > 1 or n_if > 1:
+        msg = (f"{path}: archivo con {n_if} IF x {n_chan} canales (se requiere 1 IF x 1 canal promediado por "
+               f"sub-banda para no mezclar calibración de banda/D-terms entre canales)")
+        log.warning(msg)
+        raise ValueError(msg)
     n = data.shape[0]
     d = data.reshape(n, -1, 3)
     if d.shape[1] != 4:
-        raise ValueError(f"{path}: se esperaba 1 IF x 1 canal x 4 Stokes, hay {d.shape[1]} productos")
-    freq = float(hd["CRVAL4"])
-    ra, dec = np.deg2rad(float(hd["CRVAL6"])), np.deg2rad(float(hd["CRVAL7"]))
+        msg = f"{path}: se esperaba 1 IF x 1 canal x 4 Stokes, hay {d.shape[1]} productos"
+        log.warning(msg)
+        raise ValueError(msg)
+    freq = float(hd[f"CRVAL{freq_ax}"])
+    ra, dec = np.deg2rad(float(hd[f"CRVAL{ra_ax}"])), np.deg2rad(float(hd[f"CRVAL{dec_ax}"]))
     jd = np.sum(params["DATE"], axis=0)              # DATE aparece dos veces (JD entero + fracción)
     bl = params["BASELINE"][0].astype(np.int64)
     uu = params["UU---SIN"][0] * freq if "UU---SIN" in params else params["UU"][0] * freq

@@ -11,12 +11,17 @@ a diferencia de Var(a) = Var(s+c) + sigma_n^2 o de |V|, cuyo valor esperado es >
 """
 from __future__ import annotations
 
+import logging
+
 import numpy as np
 import pandas as pd
 
 TAU_EDGES_S = np.array([10, 30, 60, 120, 300, 600, 1200, 2400, 4800, 9600, 19200, 38400], dtype=float)
 Z95 = 1.645                                      # cuantil unilateral 95 %
 MIN_PAIRS_PER_BIN = 20
+EXACT_FLIP_MAX_SCANS = 9
+
+log = logging.getLogger("vlbi_pol_audit")
 
 # Escala gravitacional r_g/c = G M / c^3 (masas: Sgr A* 4.0e6 Msun, M87* 6.5e9 Msun; EHT 2019/2022)
 _G, _MSUN, _C = 6.67430e-11, 1.98847e30, 2.99792458e8
@@ -68,6 +73,8 @@ def cross_covariance(a, b, sa, sb, scan, regime="intra_scan", nperm=2000, rng=No
     w = 1 / (np.asarray(sa, float) * np.asarray(sb, float))
     sc = np.asarray(scan)
     if regime == "intra_scan":
+        if len(a) - len(np.unique(sc)) < 5:
+            return None
         a = _center_by_group(a, w, sc); b = _center_by_group(b, w, sc)
     elif regime == "entre_scans":
         df = pd.DataFrame(dict(wa=w * a, wb=w * b, w=w, sc=sc)).groupby("sc").sum()
@@ -81,6 +88,9 @@ def cross_covariance(a, b, sa, sb, scan, regime="intra_scan", nperm=2000, rng=No
     c = wcov(a, b, w)
     perm = np.array([wcov(a, rng.permutation(b), w) for _ in range(nperm)])
     usc, inv = np.unique(sc, return_inverse=True)
+    if len(usc) <= EXACT_FLIP_MAX_SCANS:
+        log.warning("cross_covariance (%s): N_scan=%d <= %d; espacio nulo de inversión de signo degenerado (2^%d=%d estados)",
+                    regime, len(usc), EXACT_FLIP_MAX_SCANS, len(usc), 1 << len(usc))
     flips = np.array([wcov(a * rng.choice([-1, 1], len(usc))[inv], b, w) for _ in range(nperm)])
     sd = perm.std()
     return dict(n=len(a), C_x=c, amp_rms=np.sign(c) * np.sqrt(abs(c)), sd_nulo=sd, z=c / sd if sd > 0 else np.nan,
@@ -121,6 +131,9 @@ def cross_structure_function(t, a, b, scan, tau_edges=TAU_EDGES_S, nsim=500, rng
     db = b[j] - b[i]
     obs = np.bincount(kb, (a[j] - a[i]) * db, nb) / np.maximum(cnt, 1) / 2
     usc, inv = np.unique(np.asarray(scan), return_inverse=True)
+    if len(usc) <= EXACT_FLIP_MAX_SCANS:
+        log.warning("cross_structure_function: N_scan=%d <= %d; espacio nulo de inversión de signo degenerado (2^%d=%d estados)",
+                    len(usc), EXACT_FLIP_MAX_SCANS, len(usc), 1 << len(usc))
     sims = np.empty((nsim, nb))
     for s in range(nsim):
         af = a * rng.choice([-1.0, 1.0], len(usc))[inv]
@@ -173,6 +186,12 @@ def summarize_bounds(sf_target, sf_control, rg_c_s, tau_max_s=120.0):
     """Resume las cotas en escalas de r_g/c (bins con tau_hi <= tau_max_s, por defecto 10–120 s ≈ 0.5–6 r_g/c):
     combinada (1/sd^2 entre conjuntos), conservadora (máximo por conjunto) y en exceso del control."""
     from scipy.stats import norm
+    empty_summary = dict(tau_rango_s=None, UL95_combinada_min=None, UL95_combinada_max=None,
+                         UL95_conservadora=None, UL95_por_conjunto_rango=None)
+    if sf_target is None or len(sf_target) == 0:
+        cols = ["tau_lo_s", "tau_hi_s", "tau_en_rg_c", "D_target", "e_target", "n_target",
+                "amp_target_rms", "amp_target_UL95", "amp_UL95_max_por_conjunto", "amp_UL95_min_por_conjunto"]
+        return pd.DataFrame(columns=cols), empty_summary
     rows = []
     for (tlo, thi), g in sf_target.groupby(["tau_lo_s", "tau_hi_s"]):
         D, e, n = combine_inverse_variance(g)
