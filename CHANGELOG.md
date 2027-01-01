@@ -2,6 +2,31 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [0.2.4] — 2027-01-01
+
+### Añadido
+- Parámetros opcionales `control` y `control_pipelines` en `plots.structure_functions`: `audit.run` pasa el control
+  real de la corrida, en español e inglés. Los valores por defecto conservan el texto anterior «M87* HOPS».
+  La etiqueta $r_g/c$ ya se ubicaba en coordenadas mixtas (dato en $x$, relativa al eje en $y$) y se mantiene.
+- 11 pruebas en `tests/test_v024_minor.py`: figuras en español e inglés, entradas vacías, muchos archivos,
+  etiquetas de control, reutilización de marcas e inventario. Suite: 63/63, cobertura global 95 %, `plots.py` 100 %.
+
+### Cambiado
+- `inventario.csv` se escribe ordenado por nombre base de archivo (orden estable), independiente del árbol de
+  directorios y del orden de entrada. Solo cambia la escritura del inventario; el orden de procesamiento es el mismo.
+  En H1′ cambian de posición 20 de las 24 filas, con el mismo contenido; el inventario de M87* HOPS ya estaba ordenado.
+  Invertir artificialmente el orden de los archivos de entrada no cambia el inventario ni las cotas UL95 de la función
+  de estructura, pero sí puede cambiar (como en versiones anteriores) algunos valores Monte Carlo de
+  `covarianza_cruzada.csv` y el orden de registros simultáneos en `series_hi_lo.csv`.
+- `audit.run` calcula `diagnostics.artefact_flags` una sola vez y conserva únicamente las columnas necesarias para
+  `plots.quality_panel`, reduciendo tiempo de cálculo sin duplicar toda la tabla en memoria.
+  Se mantiene la conversión `category` → `str`: `load_records` devuelve columnas categóricas para reducir memoria
+  durante la carga y `run` requiere texto para sus agrupaciones.
+
+### Sin cambios
+- Estimadores y cotas UL95. Con `--bh-method min_uncorrected` y el orden de entrada habitual, las salidas son idénticas
+  a las referencias salvo el orden de `inventario.csv` de H1′.
+
 ## [0.2.3] — 2027-01-01
 
 ### Añadido
