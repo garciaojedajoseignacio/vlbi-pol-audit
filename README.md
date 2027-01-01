@@ -19,6 +19,25 @@ versión y commit).
   [garciaojedajoseignacio/vlbi-pol-viewer](https://github.com/garciaojedajoseignacio/vlbi-pol-viewer).
 - Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
 
+## Estado y estructura del repositorio (`v0.2.1`)
+
+- **Versión actual:** `0.2.1` (rama `main`, código base en commit `50a2530`).
+- **Pruebas:** `36/36` pasando con datos reales (`VPA_DATA`) y `astropy`; `35` pasando + `1` omitida sin datos.
+- **Reproducción de H1′:** idéntica byte a byte frente a `validation/validacion_box/` (UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`, `29 937` pares `hi/lo`, `68 503` registros, `24/24` SHA-256).
+
+| Ruta | Contenido |
+|---|---|
+| [`paper/articulo_cotas_stokes_v_v021.md`](paper/articulo_cotas_stokes_v_v021.md) | Borrador completo del artículo metodológico de cotas (`v0.2.1`), con cifras reales, DOIs verificados y apéndices SHA-256 |
+| [`docs/FUENTES.md`](docs/FUENTES.md) | Auditoría de fuentes y dependencias (32 entradas: 28 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`) |
+| [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`) |
+| [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md) | Resumen ejecutivo de resultados H1′ y nota de reproducción en `v0.2.1` |
+| [`docs/AUDITORIA_0.2.0_20261231.md`](docs/AUDITORIA_0.2.0_20261231.md) | Auditoría científica y de software de `0.2.0` (con nota de resolución de las 3 críticas en `0.2.1`) |
+| [`docs/AUDITORIA_CALIBRADORES_2017.md`](docs/AUDITORIA_CALIBRADORES_2017.md) | Informe de auditoría de calibradores EHT 2017 (3C 279 y OJ 287) y referencia instrumental M87\* HOPS |
+| [`validation/validacion_box/`](validation/validacion_box/) | Salidas de referencia H1′ (5 CSV, `resultados.json` y `run_metadata.json` con 24 SHA-256) |
+| [`resultados_calibradores_2017/referencia_m87_hops/`](resultados_calibradores_2017/referencia_m87_hops/) | Corrida de referencia instrumental M87\* HOPS en `v0.2.1` (CSV, JSON, `series_hi_lo.csv`, 4 figuras PNG y `run_metadata.json` con 8 SHA-256) |
+| [`pendientes/REDUCCION_L1_CALIBRADORES_2017.md`](pendientes/REDUCCION_L1_CALIBRADORES_2017.md) | Plan de reducción de datos L1 (`10.25739/kat4-na03`) para 3C 279 y OJ 287 con requisitos de hardware |
+| [`src/vlbi_pol_audit/`](src/vlbi_pol_audit/) y [`tests/`](tests/) | Código fuente del paquete y suite de pruebas `pytest` |
+
 ## Contenido
 
 1. [Requisitos](#requisitos)
@@ -298,79 +317,3 @@ Las sub-bandas hi (229,1 GHz) y lo (227,1 GHz) son bandas disjuntas de 2 GHz con
 independiente. Modelo por registro k:
 
   a_k = s_k + c_k + n_k,   b_k = s′_k + c′_k + m_k,
-
-con s la señal del cielo, c el sistemático común (ganancias R/L, D-terms), n, m ruido independiente
-(E[n m] = 0). Entonces
-
-  C_x = Σ w a b / Σ w  ⇒  E[C_x] = Cov(s+c, s′+c′),
-
-**sin término de ruido**: no hay que restar σ² (a diferencia de la varianza auto-banda, E[Var a] = Var(s+c) + σ²).
-La conversión de Faraday escala (229/227)⁻³ ≈ 0,974: s′ ≈ s. Pesos w = 1/(σ_a σ_b). Regímenes:
-`intra_scan` (residuos respecto de la media del scan: 10 s–~10 min) y `entre_scans` (medias por scan: ~10 min–horas).
-Nulos: permutación de b (destruye el orden temporal) e inversión aleatoria de signo por scan de a.
-
-### Función de estructura cruzada
-
-  D_x(τ) = ⟨(a_j − a_i)(b_j − b_i)⟩ / 2,  |t_j − t_i| ∈ bin de τ.
-
-E[D_x(τ)] es la varianza estructural compartida a la escala τ; el ruido no contribuye. Para una señal
-estacionaria y τ mayor que su tiempo de correlación, D_x → σ_s², así que √D_x es la amplitud rms de δv_net.
-Bins por defecto: 10, 30, 60, 120, 300 … 38 400 s (r_g/c de Sgr A\* = 19,7 s para 4,0×10⁶ M☉; P_ISCO(a=0) ≈ 30 min).
-Nulo: inversión de signo por scan (500 realizaciones) ⇒ sd por bin y p unilateral.
-
-### Cotas
-Cota unilateral 95 % a la amplitud rms:
-
-  A_95 = √( max(D, 0) + 1,645·sd_nulo ).
-
-- **Combinada**: D y su error combinados 1/sd² entre conjuntos (días × pipelines).
-- **Conservadora**: la peor cota de un conjunto individual.
-- **En exceso del control**: con D − D_M87 y error en cuadratura.
-El resumen "en escalas de r_g/c" usa τ ≤ 120 s (≈0,5–6 r_g/c).
-
-### Control instrumental (M87\*)
-r_g/c(M87\*) ≈ 9 h: a τ ≪ 9 h H1′ no predice variabilidad intrínseca, así que D_x de M87\* mide el piso
-instrumental compartido entre bandas. Se usa **solo HOPS** por defecto (en CASA de M87\* la calibración R/L
-fuerza V ≈ 0 y subestimaría el piso). Prueba: z = (D_SgrA − D_M87)/√(e₁² + e₂²), unilateral, con BH-FDR.
-
-### Inyección y recuperación de ráfagas
-Ráfagas cuadradas (duración 20 s y 60 s ≈ 1 y 3 r_g/c), idénticas en ambas bandas (× 0,974), proceso de
-Poisson (2 y 10 por hora), sumadas a los **residuos reales**. Estadístico: D_x en τ = 10–120 s; umbral: p95 del
-nulo por inversión de signo de los datos sin inyección. A_95 = amplitud mínima detectada en ≥ 95 % de las
-inyecciones. Si los datos sin inyección ya superan el umbral (p. ej. Sgr A\* día 097), A_95 no es informativo y se
-marca (`umbral_superado_sin_inyeccion`). `recover_burst` estima t₀, duración y amplitud de una ráfaga aislada
-por filtro adaptado, con la amplitud cruzada sign·√(A_hi A_lo).
-
-### Semillas
-Cada prueba Monte Carlo usa un generador `SeedSequence([seed, crc32(clave)])` (clave = tipo de prueba, fuente,
-día, pipeline, componente): el resultado no depende del orden de ejecución ni de qué subconjuntos se corran.
-
-## Emparejamiento hi/lo: diferencia con el informe H1′
-
-El informe emparejaba hi/lo con `round(jd·86400/10)`. Las marcas de tiempo EHT 2017 caen en x5,000 s (±1 ms),
-justo en el borde del redondeo: registros vecinos colisionaban en el mismo "tick" y el join generaba productos
-cruzados (pares separados 10 s contados varias veces) y perdía pares legítimos. El paquete empareja por
-**vecino más cercano, uno a uno, con tolerancia ±5 s** (`--pairing nearest`, por defecto). `--pairing legacy_round`
-reproduce el informe (mismos n_pares y D_x a 10⁻⁵ relativo). Las cotas cambian ~10 % y siguen en el rango 0,03–0,17 %.
-
-## Limitaciones
-
-- Solo productos de 1 IF × 1 canal × 4 Stokes (RR, LL, RL, LR), como los UVFITS públicos EHT 2017.
-- No separa estructura V resuelta de fugas de D-terms (requiere modelo de imagen); por eso las cotas usan solo
-  baselines intra-sitio.
-- La calibración R/L de los pipelines (que supone V = 0 en el ajuste) puede atenuar variaciones lentas: las cotas a
-  τ ≳ 1 h son menos fiables que a τ ~ r_g/c.
-- El nulo por inversión de signo trata cada scan como independiente; residuos con ruido rojo instrumental entre scans
-  hacen el p-valor optimista. M87\* como control mitiga esto, pero no lo elimina.
-- La traducción a carga de pares (f·ε < A_95/|v̄|) depende de un modelo de juguete y de supuestos de coherencia
-  (ver informe H1′ §3.6); no forma parte del núcleo.
-- `recover_burst` supone una sola ráfaga cuadrada contenida en tiempo observado (no en huecos entre scans).
-
-## Cómo citar
-
-Si usa esta herramienta, cite el repositorio (versión y commit, que quedan en `run_metadata.json`) y los productos de
-datos EHT originales con sus DOI.
-
-## Licencia
-
-MIT (ver [`LICENSE`](LICENSE)).
