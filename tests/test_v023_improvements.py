@@ -261,7 +261,7 @@ def test_cli_bh_method_and_diag_leakage(tmp_path):
     cov = pd.read_csv(out_off / "covarianza_cruzada.csv")
     assert {"q_BH", "q_BH_perm", "q_BH_flip"}.issubset(cov.columns)
     meta = json.loads((out_off / "run_metadata.json").read_text())
-    assert meta["version"] == __version__ == "0.2.3"
+    assert meta["version"] == __version__ == "0.2.4"
     assert meta["parametros"]["bh_method"] == "separate"
     assert meta["parametros"]["diag_leakage"] is False
 

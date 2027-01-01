@@ -1,4 +1,4 @@
-"""Tests unitarios para las 3 correcciones críticas de la versión 0.2.1 (pin de versión actualizado a 0.2.3)."""
+"""Tests unitarios para las 3 correcciones críticas de la versión 0.2.1 (pin de versión actualizado a 0.2.4)."""
 import json
 import logging
 
@@ -127,7 +127,7 @@ def _write_synthetic_uvfits(path, n_vis=6, n_chan=1, n_if=1, permuted_axes=True)
 
 # --- Versión ---
 def test_version_is_0_2_2():
-    assert __version__ == "0.2.3"
+    assert __version__ == "0.2.4"
 
 
 # --- Crítica 1: grupos vacíos / sin baselines intra-sitio / --sf-class ---
