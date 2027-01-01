@@ -1,0 +1,103 @@
+{
+  "paquete": "vlbi-pol-audit",
+  "version": "0.2.1",
+  "git": {
+    "commit": "50a2530d29c975e934f4b49c88df5de2ec15f7d4",
+    "dirty": true
+  },
+  "comando": [
+    ".venv/bin/vlbi-pol-audit",
+    "audit",
+    "--data",
+    "<DATA>/m87-polarized/hops_data",
+    "--out",
+    "resultados_calibradores_2017/referencia_m87_hops",
+    "--target",
+    "M87",
+    "--control",
+    "M87",
+    "--control-pipelines",
+    "hops",
+    "--export-series"
+  ],
+  "fecha": "2026-12-31T20:53:56-03:00",
+  "host": "<host>",
+  "plataforma": "Linux-6.12.115+-x86_64-with-glibc2.41",
+  "dependencias": {
+    "python": "3.13.5",
+    "numpy": "2.6.0",
+    "scipy": "1.18.1",
+    "pandas": "3.1.2",
+    "matplotlib": "3.11.2"
+  },
+  "seed": 20261128,
+  "parametros": {
+    "seed": 20261128,
+    "snr_min": 10,
+    "target": "M87",
+    "control": "M87",
+    "control_pipelines": [
+      "hops"
+    ],
+    "exclude_stage": "zbl",
+    "nperm": 2000,
+    "nsim": 500,
+    "nnull": 300,
+    "ninj": 60,
+    "tau_max_s": 120,
+    "el_min_deg": 15,
+    "snr_drop_frac": 0.5,
+    "skip_injection": false,
+    "skip_crosscov": false,
+    "plots": true,
+    "pairing": "nearest",
+    "export_series": true,
+    "series_max_per_group": 2000,
+    "sf_class": "intra"
+  },
+  "entradas": [
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April05/SR2_M87_2017_095_hi_hops_ALMArot.uvfits",
+      "sha256": "26aaff4ec83d6a4bba76c984625acb1ce6756d71d77653961c05679139dc9527",
+      "bytes": 573120
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April05/SR2_M87_2017_095_lo_hops_ALMArot.uvfits",
+      "sha256": "fa2646cf92e0647e493b5d879c0c27704cba055b06090b13d201eca472f7fab6",
+      "bytes": 573120
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April06/SR2_M87_2017_096_hi_hops_ALMArot.uvfits",
+      "sha256": "c0313dc7dfc3041e64e3e8aad6ac3fcd7cc2b3408505da54a6179758b682906d",
+      "bytes": 792000
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April06/SR2_M87_2017_096_lo_hops_ALMArot.uvfits",
+      "sha256": "c5711720e0a5a8549eaeb7cc3ecf59fae201c676735c6cee121ac4604a45c3f4",
+      "bytes": 757440
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April10/SR2_M87_2017_100_hi_hops_ALMArot.uvfits",
+      "sha256": "4ff8316173899f30c2b4df8c6e38a7531d0cd58f387163bae443b305ef6f20da",
+      "bytes": 250560
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April10/SR2_M87_2017_100_lo_hops_ALMArot.uvfits",
+      "sha256": "1d4390ea67db8ecb2ac660159229e8831a40781013611870d18ab343904f5dfc",
+      "bytes": 230400
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April11/SR2_M87_2017_101_hi_hops_ALMArot.uvfits",
+      "sha256": "184c203e275b0abd13ef8112148cec60d4304c7d841ba051de8d088cbf64b842",
+      "bytes": 708480
+    },
+    {
+      "path": "<DATA>/m87-polarized/hops_data/April11/SR2_M87_2017_101_lo_hops_ALMArot.uvfits",
+      "sha256": "cdfb0dff2da40ecb7914160c80446d7584b1708e44cccd3fe30b25447c1324fd",
+      "bytes": 656640
+    }
+  ],
+  "estado": "ok",
+  "duplicados_descartados": [],
+  "nota_sanitizacion": "Rutas absolutas reemplazadas por <DATA> (raíz de los UVFITS públicos EHT 2017: 2023-D01-01) y nombre de host ocultado. SHA-256 y tamaños sin modificar."
+}
