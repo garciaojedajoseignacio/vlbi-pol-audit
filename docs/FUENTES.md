@@ -1,8 +1,8 @@
 # Fuentes y dependencias de vlbi-pol-audit
 
-**Fecha de actualización:** 31-dic-2026 (hora de Chile, UTC-3).
-**Alcance:** dependencias de Python, datos EHT 2017 (Sgr A\*, M87\*, 3C 279 y L1), métodos, constantes físicas y papers citados en el código, los docstrings, el README, `paper/articulo_cotas_stokes_v_v021.md`, `docs/HISTORY.md`, `docs/INFORME_H1prima_resumen.md` y `docs/AUDITORIA_CALIBRADORES_2017.md`.
-**Versión auditada:** `vlbi-pol-audit 0.2.1` (rama `main`, repositorio público [garciaojedajoseignacio/vlbi-pol-audit](https://github.com/garciaojedajoseignacio/vlbi-pol-audit)). **antix1 no estaba accesible** al momento de la verificación (ver §6).
+**Fecha de actualización:** 1-ene-2027 (hora de Chile, UTC-3).
+**Alcance:** dependencias de Python, datos EHT 2017 (Sgr A\*, M87\*, 3C 279 y L1), métodos, constantes físicas y papers citados en el código, los docstrings, el README, `paper/articulo_cotas_stokes_v_v021.md`, `paper/en/`, `docs/HISTORY.md`, `docs/INFORME_H1prima_resumen.md` y `docs/AUDITORIA_CALIBRADORES_2017.md`.
+**Versión auditada:** `vlbi-pol-audit 0.2.2` (rama `main`, repositorio público [garciaojedajoseignacio/vlbi-pol-audit](https://github.com/garciaojedajoseignacio/vlbi-pol-audit)). **antix1 no estaba accesible** al momento de la verificación (ver §6).
 
 ## Etiquetas
 
@@ -12,6 +12,8 @@
 
 Resultado actualizado (31-dic-2026): **32 entradas en total** — **28 `VERIFIED_PUBLIC`**, **4 `MISSING_VERIFIED_SOURCE`**, **0 `CONTROLLED_ACCESS_PENDING`**.
 Respecto de la primera auditoría de `0.2.0` (27 entradas: 20 `VERIFIED_PUBLIC`, 7 `MISSING_VERIFIED_SOURCE`), se cerraron tres vacíos previos mediante DOIs verificados en vivo (M6 con Jones & O'Dell 1977, M7 con Pence et al. 2010 y C2 con EHT Paper I 2019/2022) y se incorporaron cinco fuentes verificadas en vivo que sustentan la versión `0.2.1` y la auditoría de calibradores (D4, D5, P8, P9 y P10). Las cuatro entradas restantes marcadas `MISSING_VERIFIED_SOURCE` (D3, M5, M8 y C1) se documentan con justificación explícita.
+
+**Nota 0.2.2 (1-ene-2027):** el bump `0.2.2` no altera estimadores, lectores, nulos ni las 32 entradas de esta auditoría; solo añade etiquetas de figura bilingües (`plots.py`) y el manuscrito inglés autónomo en `paper/en/`. Las cifras H1′ y la corrida M87* HOPS de referencia siguen siendo las de `0.2.1`.
 
 ## 1. Datos observacionales
 
@@ -50,7 +52,7 @@ Acceso y calibración según el README de cada producto: en `2024-D02-01` las ga
 | M2 | Rice, "Mathematical Analysis of Random Noise", Bell Syst. Tech. J. 23 (1944) y 24 (1945) | método | [10.1002/j.1538-7305.1944.tb00874.x](https://doi.org/10.1002/j.1538-7305.1944.tb00874.x), [10.1002/j.1538-7305.1945.tb00453.x](https://doi.org/10.1002/j.1538-7305.1945.tb00453.x) | Ambos resuelven en doi.org → IEEE Xplore; Crossref 200 coincide | "Sesgo de Rice" de $|V|$ (README, `estimators.py`, `HISTORY.md`, `paper/`) | `VERIFIED_PUBLIC` |
 | M3 | Blackburn et al. 2019, ApJ 882, 23 (pipeline EHT-HOPS) | método / pipeline | [10.3847/1538-4357/ab328d](https://doi.org/10.3847/1538-4357/ab328d) | doi.org → IOPscience; Crossref 200 coincide | Pipeline HOPS de los productos usados como control M87\* | `VERIFIED_PUBLIC` |
 | M4 | Janssen et al. 2019, A&A 626, A75 (rPICARD, pipeline basado en CASA) | método / pipeline | [10.1051/0004-6361/201935181](https://doi.org/10.1051/0004-6361/201935181) | doi.org → aanda.org; Crossref 200 coincide | Pipeline CASA de los productos EHT 2017 | `VERIFIED_PUBLIC` |
-| M5 | Covarianza y función de estructura cruzadas entre sub-bandas hi/lo, libres de sesgo de ruido | método | — | Método propio introducido en `vlbi-pol-audit`, validado por simulación en `tests/test_cross_estimator_null.py` y descrito en `paper/articulo_cotas_stokes_v_v021.md` | Núcleo del estimador (`estimators.py`) | `MISSING_VERIFIED_SOURCE` (justificación: método original de este paquete, sin publicación previa con DOI) |
+| M5 | Covarianza y función de estructura cruzadas entre sub-bandas hi/lo, libres de sesgo de ruido | método | — | Método propio introducido en `vlbi-pol-audit`, validado por simulación en `tests/test_cross_estimator_null.py` y descrito en `paper/articulo_cotas_stokes_v_v021.md` y en `paper/en/main.tex` | Núcleo del estimador (`estimators.py`) | `MISSING_VERIFIED_SOURCE` (justificación: método original de este paquete, sin publicación previa con DOI) |
 | M6 | Conversión de Faraday ($V \propto \nu^{-3}$), razón entre bandas $(229{,}1/227{,}1)^{-3} \approx 0{,}974$ — Jones & O'Dell 1977, ApJ 214, 522 | método / constante | [10.1086/155278](https://doi.org/10.1086/155278) | Crossref 200: *Transfer of polarized radiation in self-absorbed synchrotron sources. I - Results for a homogeneous source*, ApJ 214, 522 (1977-06) | `null_tests.FARADAY_HI_LO = 0.974` en inyección de ráfagas. Comprobado: $(229{,}1/227{,}1)^{-3} = 0{,}97404$ | `VERIFIED_PUBLIC` |
 | M7 | Estándar FITS y formato UVFITS (*random groups* y tablas AIPS AN) — Pence et al. 2010, A&A 524, A42 | método / formato | [10.1051/0004-6361/201015362](https://doi.org/10.1051/0004-6361/201015362) | Crossref 200: *Definition of the Flexible Image Transport System (FITS), version 3.0*, A&A 524, A42 (2010-12) | Lector propio `fitsio.py` e `io.py` (en 0.2.1 resuelve ejes por `CTYPEk`) | `VERIFIED_PUBLIC` |
 | M8 | Informe interno H1′ (*Cotas a la variabilidad de Stokes V en EHT 2017…*, 28-nov-2026) | informe interno | — | Documento de trabajo interno de Actimbar SpA; el repositorio incluye su resumen público `docs/INFORME_H1prima_resumen.md` | Origen histórico de los métodos y de las cotas de referencia | `MISSING_VERIFIED_SOURCE` (justificación: documento interno sin DOI ni repositorio público; resultados reproducibles desde este repo) |
@@ -84,6 +86,6 @@ Aunque numpy y pandas cambiaron de versión menor, las salidas numéricas de H1�
 
 | Referencia | URL | Verificación (31-dic-2026) | Etiqueta |
 |---|---|---|---|
-| vlbi-pol-audit (público) | <https://github.com/garciaojedajoseignacio/vlbi-pol-audit> | Rama `main`, versión `0.2.1` (código base en commit `50a2530`, plan L1 en `d2e7a6a`); sin tags ni releases | `VERIFIED_PUBLIC` |
+| vlbi-pol-audit (público) | <https://github.com/garciaojedajoseignacio/vlbi-pol-audit> | Rama `main`, versión `0.2.2` (código de estimadores heredado de `0.2.1`/`50a2530`; `plots.py` con `lang` ES/EN; manuscrito en `paper/en/`); tag `v0.2.2` | `VERIFIED_PUBLIC` |
 | vlbi-pol-viewer (visor) | <https://github.com/garciaojedajoseignacio/vlbi-pol-viewer> | `git ls-remote`: `main` = `6ea5205` | `VERIFIED_PUBLIC` |
 | Copia en antix1 `/home/admin/vlbi-pol-audit` | — | **No verificable el 31-dic-2026**: 10.0.0.19 no respondió (dos intentos, "No route to host") | pendiente de comprobar |
