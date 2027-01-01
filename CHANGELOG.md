@@ -2,6 +2,49 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [0.2.3] — 2027-01-01
+
+### Añadido
+- Diagnóstico opcional de fuga polarimétrica $Q, U \to V$ (`--diag-leakage`, desactivado por defecto):
+  `io.parallactic_angle_deg`, `io.read_uvfits(..., include_linear=True)` (extrae $|P|/|I|$ en base circular
+  con $Q=(RL+LR)/2$, $U=i(LR-RL)/2$, $|P|=\sqrt{(|RL|^2+|LR|^2)/2}$ y ángulos paralácticos $\psi_1, \psi_2$)
+  y `diagnostics.leakage_correlation` (Spearman de $\mathrm{Re}(V/I)$ vs $|P|/|I|$ y vs $\bar{\psi}$, más
+  regresión armónica en $2\psi$ con test $F$ y BH-FDR; escribe `diag_fuga_pol.csv` solo si se activa).
+  Base física: Hamaker, Bregman & Sault (1996, A&AS 117:137, DOI `10.1051/aas:1996146`), Sault, Hamaker &
+  Bregman (1996, A&AS 117:149, DOI `10.1051/aas:1996100`), Hamaker & Bregman (1996, A&AS 117:161,
+  DOI `10.1051/aas:1996147`) y EHT M87 Paper VII/IX (DOI `10.3847/2041-8213/abe71d`, `10.3847/2041-8213/acff70`).
+- Función `estimators.bh_fdr_dual` y opción CLI `--bh-method {bonferroni_min,separate,min_uncorrected}`.
+- Anotaciones de tipos (*type hints*, compatibles con Python >= 3.9 vía `from __future__ import annotations`)
+  en todas las funciones públicas principales de `estimators.py`, `null_tests.py`, `diagnostics.py` y `audit.py`.
+- 12 nuevos tests en `tests/test_v023_improvements.py` (suite completa: 52/52, cobertura 93 %).
+
+### Corregido
+- **BH-FDR sobre `(p_perm, p_flip)` en `covarianza_cruzada.csv`:** tomar `min(p_perm, p_flip)` sin ajuste
+  es anti-conservador ($\mathbb{P}(\min(p_1,p_2) \le \alpha) \le 2\alpha$, violando la super-uniformidad de
+  Benjamini & Hochberg 1995, JRSS B 57:289–300, DOI `10.1111/j.2517-6161.1995.tb02031.x`; ver también
+  Benjamini & Yekutieli 2001, Ann. Stat. 29:1165, DOI `10.1214/aos/1013699998`). El defecto pasa a
+  `bonferroni_min` ($p_{\text{comb}} = \min(1, 2\min(p_{\text{perm}}, p_{\text{flip}}))$, válido bajo
+  dependencia arbitraria por cota de unión); `separate` calcula FDR independientes por nulo y
+  `min_uncorrected` reproduce byte a byte `v0.2.2`/H1′.
+- **Agrupación por `(bl, stage)` en función de estructura cruzada e inyección de ráfagas:** evita mezclar
+  baselines o etapas de calibración con distintos offsets de ganancia R/L y D-terms dentro de `lag_pairs`
+  en campañas futuras con múltiples baselines intra-sitio (p. ej. `AA-AP` y `SM-JC` en EHT 2018+) o
+  `--sf-class corta/larga`. Cuando existe un único `(stage, bl)` por conjunto (EHT 2017 intra-sitio), se
+  mantiene el esquema de columnas y claves retrocompatible.
+- **Propagación de `--tau-max` y origen de tiempo en `burst_detection`:** `audit.run` ahora pasa
+  `tau_window=(tau_edges[0], tau_max_s)` a `null_tests.burst_detection` (validando `tau_max_s > tau_edges[0]`),
+  y `burst_detection` usa `T = t.max() - t.min()` con inicios en `[t.min(), t.max()]` en lugar de asumir
+  `t.min() == 0`.
+
+### Reproducibilidad
+- Con `--bh-method min_uncorrected`, las corridas sobre los 24 UVFITS de H1′ (5/5 CSV + `resultados.json`)
+  y la referencia M87* HOPS (13/13 CSV + `resultados.json`) son idénticas byte a byte a `v0.2.2`.
+- Con el defecto riguroso (`--bh-method bonferroni_min`), solo cambia la columna `q_BH` de
+  `covarianza_cruzada.csv` (H1′: `q_lt_0p05` pasa de 80/130 a 70/130; M87* HOPS: de 26/42 a 23/42).
+  **Todas las cotas UL95** (H1′ combinada `0,0350–0,0438 %`, conservadora `0,1723 %`; M87* HOPS combinada
+  `0,1250–0,1661 %`, conservadora `0,2702 %`) y las curvas de inyección ($A_{95}$) permanecen **idénticas
+  byte a byte**.
+
 ## [0.2.2] — 2027-01-01
 
 ### Añadido

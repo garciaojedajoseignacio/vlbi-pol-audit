@@ -2,7 +2,7 @@
 
 **Fecha de actualización:** 1-ene-2027 (hora de Chile, UTC-3).
 **Alcance:** dependencias de Python, datos EHT 2017 (Sgr A\*, M87\*, 3C 279 y L1), métodos, constantes físicas y papers citados en el código, los docstrings, el README, `paper/articulo_cotas_stokes_v_v021.md`, `paper/en/`, `docs/HISTORY.md`, `docs/INFORME_H1prima_resumen.md` y `docs/AUDITORIA_CALIBRADORES_2017.md`.
-**Versión auditada:** `vlbi-pol-audit 0.2.2` (rama `main`, repositorio público [garciaojedajoseignacio/vlbi-pol-audit](https://github.com/garciaojedajoseignacio/vlbi-pol-audit)). **antix1 no estaba accesible** al momento de la verificación (ver §6).
+**Versión auditada:** `vlbi-pol-audit 0.2.3` (rama `main`, repositorio público [garciaojedajoseignacio/vlbi-pol-audit](https://github.com/garciaojedajoseignacio/vlbi-pol-audit)). **antix1 no estaba accesible** al momento de la verificación (ver §6).
 
 ## Etiquetas
 
@@ -10,10 +10,12 @@
 - `MISSING_VERIFIED_SOURCE`: el paquete usa el método, la constante o la referencia sin una fuente externa con identificador verificable, o la URL de índice no respondió a consultas automáticas.
 - `CONTROLLED_ACCESS_PENDING`: la fuente existe pero su acceso requiere autorización o no pudo comprobarse como público.
 
-Resultado actualizado (31-dic-2026): **32 entradas en total** — **28 `VERIFIED_PUBLIC`**, **4 `MISSING_VERIFIED_SOURCE`**, **0 `CONTROLLED_ACCESS_PENDING`**.
+Resultado actualizado (1-ene-2027): **36 entradas en total** — **32 `VERIFIED_PUBLIC`**, **4 `MISSING_VERIFIED_SOURCE`**, **0 `CONTROLLED_ACCESS_PENDING`**.
 Respecto de la primera auditoría de `0.2.0` (27 entradas: 20 `VERIFIED_PUBLIC`, 7 `MISSING_VERIFIED_SOURCE`), se cerraron tres vacíos previos mediante DOIs verificados en vivo (M6 con Jones & O'Dell 1977, M7 con Pence et al. 2010 y C2 con EHT Paper I 2019/2022) y se incorporaron cinco fuentes verificadas en vivo que sustentan la versión `0.2.1` y la auditoría de calibradores (D4, D5, P8, P9 y P10). Las cuatro entradas restantes marcadas `MISSING_VERIFIED_SOURCE` (D3, M5, M8 y C1) se documentan con justificación explícita.
 
-**Nota 0.2.2 (1-ene-2027):** el bump `0.2.2` no altera estimadores, lectores, nulos ni las 32 entradas de esta auditoría; solo añade etiquetas de figura bilingües (`plots.py`) y el manuscrito inglés autónomo en `paper/en/`. Las cifras H1′ y la corrida M87* HOPS de referencia siguen siendo las de `0.2.1`.
+**Nota 0.2.2 (1-ene-2027):** el bump `0.2.2` no altera estimadores, lectores, nulos ni las entradas de esta auditoría; solo añade etiquetas de figura bilingües (`plots.py`) y el manuscrito inglés autónomo en `paper/en/`.
+
+**Nota 0.2.3 (1-ene-2027):** `0.2.3` implementa las cinco mejoras científicas abiertas de la auditoría (`(bl, stage)`, `--bh-method bonferroni_min`, `--tau-max` y `T = t.max() - t.min()`, *type hints* y `--diag-leakage`) e incorpora 4 fuentes adicionales verificadas en vivo en Crossref (P11, P12, P13 y M9; total 36 entradas: 32 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`). Las cotas UL95 de H1′ y M87* HOPS no cambian; `--bh-method min_uncorrected` reproduce `0.2.2` byte a byte.
 
 ## 1. Datos observacionales
 
@@ -43,6 +45,9 @@ Acceso y calibración según el README de cada producto: en `2024-D02-01` las ga
 | P8 | Hamaker, Bregman & Sault 1996, A&AS 117, 137–147 (*Understanding radio polarimetry. I. Mathematical foundations*) | paper | [10.1051/aas:1996146](https://doi.org/10.1051/aas:1996146) | Crossref 200: A&AS 117, 137–147 (1996-05) | Formalismo polarimétrico de radiointerferometría, convención $V=(RR-LL)/2$, ganancias R/L y fugas D-terms ($Q,U \to V$) | `VERIFIED_PUBLIC` |
 | P9 | EHT Collaboration 2019, ApJL 875, L3 (M87\* Paper III: *Data Processing and Calibration*) | paper | [10.3847/2041-8213/ab0c57](https://doi.org/10.3847/2041-8213/ab0c57) | Crossref 200: ApJL 875, L3 (2019-04-10) | Procesamiento, calibración polarimétrica y de ganancias R/L del EHT 2017 | `VERIFIED_PUBLIC` |
 | P10 | Kim et al. 2020, A&A 640, A69 (*Event Horizon Telescope imaging of the archetypal blazar 3C 279 at an extreme 20 microarcsecond resolution*) | paper | [10.1051/0004-6361/202037493](https://doi.org/10.1051/0004-6361/202037493) | Crossref 200: A&A 640, A69 (2020-08) | Publicación asociada al producto D4 (`2020-D01-01`) de 3C 279 | `VERIFIED_PUBLIC` |
+| P11 | Sault, Hamaker & Bregman 1996, A&AS 117, 149–159 (*Understanding radio polarimetry. II. Instrumental calibration of an interferometer array*) | paper | [10.1051/aas:1996100](https://doi.org/10.1051/aas:1996100) | Crossref 200 (1-ene-2027): A&AS 117, 149–159 (1996) | Calibración instrumental de D-terms y ganancias R/L; sustento de agrupación por `(bl, stage)` y `--diag-leakage` (`diagnostics.py`) | `VERIFIED_PUBLIC` |
+| P12 | Hamaker & Bregman 1996, A&AS 117, 161–165 (*Understanding radio polarimetry. III. Interpreting the IAU/IEEE definitions of the Stokes parameters*) | paper | [10.1051/aas:1996147](https://doi.org/10.1051/aas:1996147) | Crossref 200 (1-ene-2027): A&AS 117, 161–165 (1996) | Definiciones IAU/IEEE de Stokes $I, Q, U, V$ en base circular $(RR, LL, RL, LR)$ usadas en `io.py` y `diagnostics.leakage_correlation` | `VERIFIED_PUBLIC` |
+| P13 | EHT Collaboration 2021, ApJL 910, L12 (*First M87 Event Horizon Telescope Results. VII. Polarization of the Ring*) | paper | [10.3847/2041-8213/abe71d](https://doi.org/10.3847/2041-8213/abe71d) | Crossref 200 (1-ene-2027): ApJL 910, L12 (2021) | Calibración polarimétrica lineal, fracción $|P|/|I|$ y ángulo paraláctico en EHT 2017 (`diagnostics.leakage_correlation`) | `VERIFIED_PUBLIC` |
 
 ## 3. Métodos
 
@@ -56,6 +61,7 @@ Acceso y calibración según el README de cada producto: en `2024-D02-01` las ga
 | M6 | Conversión de Faraday ($V \propto \nu^{-3}$), razón entre bandas $(229{,}1/227{,}1)^{-3} \approx 0{,}974$ — Jones & O'Dell 1977, ApJ 214, 522 | método / constante | [10.1086/155278](https://doi.org/10.1086/155278) | Crossref 200: *Transfer of polarized radiation in self-absorbed synchrotron sources. I - Results for a homogeneous source*, ApJ 214, 522 (1977-06) | `null_tests.FARADAY_HI_LO = 0.974` en inyección de ráfagas. Comprobado: $(229{,}1/227{,}1)^{-3} = 0{,}97404$ | `VERIFIED_PUBLIC` |
 | M7 | Estándar FITS y formato UVFITS (*random groups* y tablas AIPS AN) — Pence et al. 2010, A&A 524, A42 | método / formato | [10.1051/0004-6361/201015362](https://doi.org/10.1051/0004-6361/201015362) | Crossref 200: *Definition of the Flexible Image Transport System (FITS), version 3.0*, A&A 524, A42 (2010-12) | Lector propio `fitsio.py` e `io.py` (en 0.2.1 resuelve ejes por `CTYPEk`) | `VERIFIED_PUBLIC` |
 | M8 | Informe interno H1′ (*Cotas a la variabilidad de Stokes V en EHT 2017…*, 28-nov-2026) | informe interno | — | Documento de trabajo interno de Actimbar SpA; el repositorio incluye su resumen público `docs/INFORME_H1prima_resumen.md` | Origen histórico de los métodos y de las cotas de referencia | `MISSING_VERIFIED_SOURCE` (justificación: documento interno sin DOI ni repositorio público; resultados reproducibles desde este repo) |
+| M9 | Benjamini & Yekutieli 2001, Ann. Stat. 29, 1165–1188 (*The control of the false discovery rate in multiple testing under dependency*) | método | [10.1214/aos/1013699998](https://doi.org/10.1214/aos/1013699998) | Crossref 200 (1-ene-2027): Ann. Stat. 29, 1165–1188 (2001) | Respaldo estadístico sobre control de FDR bajo dependencia en `estimators.bh_fdr_dual` | `VERIFIED_PUBLIC` |
 
 ## 4. Constantes físicas
 
@@ -86,6 +92,6 @@ Aunque numpy y pandas cambiaron de versión menor, las salidas numéricas de H1�
 
 | Referencia | URL | Verificación (31-dic-2026) | Etiqueta |
 |---|---|---|---|
-| vlbi-pol-audit (público) | <https://github.com/garciaojedajoseignacio/vlbi-pol-audit> | Rama `main`, versión `0.2.2` (código de estimadores heredado de `0.2.1`/`50a2530`; `plots.py` con `lang` ES/EN; manuscrito en `paper/en/`); tag `v0.2.2` | `VERIFIED_PUBLIC` |
+| vlbi-pol-audit (público) | <https://github.com/garciaojedajoseignacio/vlbi-pol-audit> | Rama `main`, versión `0.2.3` (mejoras metodológicas de auditoría: agrupación `(bl, stage)`, `--bh-method bonferroni_min`, `--tau-max`/`T`, *type hints* y `--diag-leakage`; cotas UL95 de H1′ inalteradas) | `VERIFIED_PUBLIC` |
 | vlbi-pol-viewer (visor) | <https://github.com/garciaojedajoseignacio/vlbi-pol-viewer> | `git ls-remote`: `main` = `6ea5205` | `VERIFIED_PUBLIC` |
 | Copia en antix1 `/home/admin/vlbi-pol-audit` | — | **No verificable el 31-dic-2026**: 10.0.0.19 no respondió (dos intentos, "No route to host") | pendiente de comprobar |

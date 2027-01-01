@@ -20,18 +20,18 @@ versión y commit).
 - **Artículo metodológico (inglés, LaTeX):** [`paper/en/main.pdf`](paper/en/main.pdf) (`main.tex`, figuras y metadatos arXiv en [`paper/en/`](paper/en/)).
 - Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
 
-## Estado y estructura del repositorio (`v0.2.2`)
+## Estado y estructura del repositorio (`v0.2.3`)
 
-- **Versión actual:** `0.2.2` (rama `main`, tag `v0.2.2`). El núcleo numérico de cotas es el de `0.2.1` (`50a2530`); `0.2.2` añade etiquetas de figura bilingües y el manuscrito inglés.
-- **Pruebas:** `36/36` pasando con datos reales (`VPA_DATA`) y `astropy`; `35` pasando + `1` omitida sin datos.
-- **Reproducción de H1′:** idéntica byte a byte frente a `validation/validacion_box/` (UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`, `29 937` pares `hi/lo`, `68 503` registros, `24/24` SHA-256).
+- **Versión actual:** `0.2.3` (rama `main`). Implementa las mejoras metodológicas abiertas de la auditoría: agrupación por `(bl, stage)` en función de estructura e inyección, corrección `--bh-method bonferroni_min` en BH-FDR sobre `(p_perm, p_flip)` (con `--bh-method min_uncorrected` para reproducir `v0.2.2`/H1′ byte a byte), propagación de `--tau-max` y `T = t.max() - t.min()`, *type hints* en la API pública y diagnóstico opcional de fuga $Q,U \to V$ (`--diag-leakage`).
+- **Pruebas:** `52/52` pasando con datos reales (`VPA_DATA`) y `astropy` (cobertura `93 %`, CI en GitHub Actions).
+- **Reproducción de H1′:** cotas UL95 idénticas byte a byte frente a `validation/validacion_box/` (UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`, `29 937` pares `hi/lo`, `68 503` registros, `24/24` SHA-256); los 5/5 CSV coinciden byte a byte con `--bh-method min_uncorrected` (con el defecto `bonferroni_min` solo cambia la columna `q_BH` de `covarianza_cruzada.csv`).
 
 | Ruta | Contenido |
 |---|---|
 | [`paper/articulo_cotas_stokes_v_v021.md`](paper/articulo_cotas_stokes_v_v021.md) | Borrador completo del artículo metodológico de cotas (`v0.2.1`), con cifras reales, DOIs verificados y apéndices SHA-256 |
 | [`paper/en/`](paper/en/) | Manuscrito metodológico en inglés listo para arXiv: `main.tex` / `main.pdf`, `references.bib`, `arxiv_metadata.txt`, traducción Markdown y 8 figuras PNG (`sgra_m87_*`, `m87_hops_*`) |
-| [`docs/FUENTES.md`](docs/FUENTES.md) | Auditoría de fuentes y dependencias (32 entradas: 28 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`) |
-| [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`, `0.2.2`) |
+| [`docs/FUENTES.md`](docs/FUENTES.md) | Auditoría de fuentes y dependencias (36 entradas: 32 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`) |
+| [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`, `0.2.2`, `0.2.3`) |
 | [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md) | Resumen ejecutivo de resultados H1′ y nota de reproducción en `v0.2.1` |
 | [`docs/AUDITORIA_0.2.0_20261231.md`](docs/AUDITORIA_0.2.0_20261231.md) | Auditoría científica y de software de `0.2.0` (con nota de resolución de las 3 críticas en `0.2.1`) |
 | [`docs/AUDITORIA_CALIBRADORES_2017.md`](docs/AUDITORIA_CALIBRADORES_2017.md) | Informe de auditoría de calibradores EHT 2017 (3C 279 y OJ 287) y referencia instrumental M87\* HOPS |
