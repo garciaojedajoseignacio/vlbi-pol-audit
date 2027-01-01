@@ -74,3 +74,7 @@ fugas; preregistro antes de aplicar el método a los datos 2018 y posteriores.
 - Bower, G. C. et al. 2018, ApJ 868, 101 — doi:10.3847/1538-4357/aae983
 - Emami, R. et al. 2021, ApJ 923, 272 — doi:10.3847/1538-4357/ac2950
 - Productos EHT 2024-D02-01 (doi:10.25739/k39c-mh27) y 2023-D01-01 (doi:10.25739/q46m-m857)
+
+## Nota de reproducción en v0.2.1 (31-dic-2026)
+
+La corrida completa de H1′ fue repetida con `vlbi-pol-audit 0.2.1` (commit `50a2530`) el 31-dic-2026 sobre los mismos 24 UVFITS públicos (8 de Sgr A\* `2024-D02-01` y 16 de M87\* `2023-D01-01`). Los cinco CSV de `validation/validacion_box/` (`cotas_objetivo_vs_control.csv`, `covarianza_cruzada.csv`, `funcion_estructura_cruzada.csv`, `inventario.csv`, `inyeccion_rafagas.csv`), el archivo `resultados.json` (salvo `tiempo_s`) y los 24/24 hashes SHA-256 de `run_metadata.json` coinciden **byte a byte** con la referencia original (68 503 registros, 29 937 pares `hi/lo`, UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`).
