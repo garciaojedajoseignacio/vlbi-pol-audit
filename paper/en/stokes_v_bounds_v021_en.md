@@ -1,5 +1,7 @@
 # A Noise-Bias-Free Cross-Band Method for Upper Limits on Short-Timescale Stokes $V$ Variability in EHT 2017 VLBI Data (`vlbi-pol-audit` v0.2.1)
 
+> **Historical version (v0.2.1).** This Markdown file is retained as an earlier translation. The current manuscript is [main.pdf](main.pdf) / [main.tex](main.tex), describing vlbi-pol-audit v0.2.4, published at https://github.com/garciaojedajoseignacio/vlbi-pol-audit with tag `v0.2.4`.
+
 **Author:** José Ignacio García Ojeda (Actimbar SpA, Osorno, Chile — Independent Researcher)
 **Software and version:** `vlbi-pol-audit` `v0.2.1` ([github.com/garciaojedajoseignacio/vlbi-pol-audit](https://github.com/garciaojedajoseignacio/vlbi-pol-audit), codebase at commit `50a2530d29c975e934f4b49c88df5de2ec15f7d4`)
 **Cutoff date:** December 31, 2026 (UTC-3)

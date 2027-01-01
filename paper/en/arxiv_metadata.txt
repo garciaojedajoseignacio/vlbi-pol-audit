@@ -19,7 +19,7 @@ Cross-List Category:
 astro-ph.HE (High Energy Astrophysical Phenomena)
 
 Comments:
-23 pages, 8 figures, 4 tables. Methodological study; open-source software vlbi-pol-audit v0.2.4 (MIT License). Repository: https://github.com/garciaojedajoseignacio/vlbi-pol-audit (public main at v0.2.2; v0.2.4 local, not yet pushed)
+23 pages, 8 figures, 4 tables. Methodological study; open-source software vlbi-pol-audit v0.2.4 (MIT License). Published on GitHub at https://github.com/garciaojedajoseignacio/vlbi-pol-audit with tag v0.2.4
 
 Keywords:
 techniques: interferometric -- techniques: polarimetric -- methods: statistical -- black hole physics -- Galaxy: center -- galaxies: individual (M87)

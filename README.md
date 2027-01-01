@@ -22,14 +22,14 @@ versión y commit).
 
 ## Estado y estructura del repositorio (`v0.2.4`)
 
-- **Versión actual:** `0.2.4` (rama `main`). Mantiene las mejoras metodológicas de `0.2.3`: las mejoras metodológicas abiertas de la auditoría: agrupación por `(bl, stage)` en función de estructura e inyección, corrección `--bh-method bonferroni_min` en BH-FDR sobre `(p_perm, p_flip)` (con `--bh-method min_uncorrected` para reproducir `v0.2.2`/H1′ byte a byte), propagación de `--tau-max` y `T = t.max() - t.min()`, *type hints* en la API pública y diagnóstico opcional de fuga $Q,U \to V$ (`--diag-leakage`). `0.2.4` reutiliza las marcas de artefactos, muestra en las figuras el control y los pipelines reales de la corrida y ordena `inventario.csv` por nombre base de archivo.
+- **Versión actual:** `0.2.4` (rama `main`). v0.2.4 está publicada en https://github.com/garciaojedajoseignacio/vlbi-pol-audit con el tag [`v0.2.4`](https://github.com/garciaojedajoseignacio/vlbi-pol-audit/tree/v0.2.4). Mantiene las mejoras metodológicas de `0.2.3`: agrupación por `(bl, stage)` en función de estructura e inyección, corrección `--bh-method bonferroni_min` en BH-FDR sobre `(p_perm, p_flip)` (con `--bh-method min_uncorrected` para reproducir los resultados de `v0.2.2`/H1′; en 0.2.4 solo varía además el orden de filas de `inventario.csv` en H1′), propagación de `--tau-max` y `T = t.max() - t.min()`, *type hints* en la API pública y diagnóstico opcional de fuga $Q,U \to V$ (`--diag-leakage`). `0.2.4` reutiliza las marcas de artefactos, muestra en las figuras el control y los pipelines reales de la corrida y ordena `inventario.csv` por nombre base de archivo.
 - **Pruebas:** `63/63` pasando con datos reales (`VPA_DATA`) y `astropy` (cobertura `95 %`, CI en GitHub Actions).
 - **Reproducción de H1′:** cotas UL95 idénticas byte a byte frente a `validation/validacion_box/` (UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`, `29 937` pares `hi/lo`, `68 503` registros, `24/24` SHA-256); con `--bh-method min_uncorrected`, 4/5 CSV coinciden byte a byte y `inventario.csv` contiene las mismas filas ordenadas por nombre base (con el defecto `bonferroni_min` cambia además la columna `q_BH` de `covarianza_cruzada.csv`, desde `0.2.3`).
 
 | Ruta | Contenido |
 |---|---|
 | [`paper/articulo_cotas_stokes_v_v021.md`](paper/articulo_cotas_stokes_v_v021.md) | Borrador completo del artículo metodológico de cotas (`v0.2.1`), con cifras reales, DOIs verificados y apéndices SHA-256 |
-| [`paper/en/`](paper/en/) | Manuscrito metodológico en inglés listo para arXiv: `main.tex` / `main.pdf`, `references.bib`, `arxiv_metadata.txt`, traducción Markdown y 8 figuras PNG (`sgra_m87_*`, `m87_hops_*`) |
+| [`paper/en/`](paper/en/) | Manuscrito metodológico en inglés listo para arXiv: `main.tex` / `main.pdf`, `references.bib`, `arxiv_metadata.txt`, traducción Markdown histórica de `v0.2.1` y 8 figuras PNG (`sgra_m87_*`, `m87_hops_*`) |
 | [`docs/FUENTES.md`](docs/FUENTES.md) | Auditoría de fuentes y dependencias (36 entradas: 32 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`) |
 | [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`, `0.2.2`, `0.2.3`, `0.2.4`) |
 | [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md) | Resumen ejecutivo de resultados H1′ y nota de reproducción en `v0.2.1` |

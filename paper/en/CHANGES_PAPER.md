@@ -2,11 +2,11 @@
 
 Fecha: 1 de enero de 2027 (hora de Chile).
 
-Se actualizó `paper/en/` para que describa el software local 0.2.4 (commit de software `df21d21`). No se modificó el código ni las salidas de referencia de H1′ y M87* HOPS. No se regeneraron figuras: ninguna muestra los valores `q_BH` de la covarianza cruzada que cambiaron.
+Se actualizó `paper/en/` para que describa el software publicado 0.2.4 (commit de software `df21d21`). No se modificó el código ni las salidas de referencia de H1′ y M87* HOPS. No se regeneraron figuras: ninguna muestra los valores `q_BH` de la covarianza cruzada que cambiaron.
 
 ## Inconsistencias corregidas
 
-- La versión citada era v0.2.1 en el título, la línea de software, el resumen, el objetivo, los resultados, la leyenda de la tabla de cotas, la discusión, las limitaciones y la disponibilidad de código. Ahora se cita v0.2.4. Se indica que `main` público sigue en v0.2.2 (`8272719`) y que 0.2.3 y 0.2.4 son locales y no se han publicado.
+- La versión citada era v0.2.1 en el título, la línea de software, el resumen, el objetivo, los resultados, la leyenda de la tabla de cotas, la discusión, las limitaciones y la disponibilidad de código. Ahora se cita v0.2.4. v0.2.4 está publicada en https://github.com/garciaojedajoseignacio/vlbi-pol-audit con el tag v0.2.4, que apunta a df21d21e97928ef1034607604b0bf4899035a172.
 - El método FDR solo decía «corrección de Benjamini–Hochberg». Se describe el defecto `--bh-method bonferroni_min`: `p_comb = min(1, 2 min(p_perm, p_flip))` y luego BH. Se mencionan las opciones heredadas `min_uncorrected` y `separate`. Se aclara que el `q_BH = 0.9767` de la comparación objetivo–control no es una combinación de dos nulos y no cambia.
 - El conteo de covarianza cruzada de H1′ decía 80/130. Con el defecto es 70/130; 80/130 queda como el resultado de la regla heredada. En la referencia M87* HOPS se añade 23/42 frente a 26/42 de la regla heredada. Las cotas UL95 no cambian.
 - Se documentan la agrupación por `(baseline, stage)`, la propagación de `--tau-max` con `T = t.max() - t.min()`, y el diagnóstico opcional `--diag-leakage`. En M87* HOPS, la modulación 2ψ tiene `q_BH < 0.05` en 7/8 archivos y la correlación con |P|/I en 5/8.
@@ -24,3 +24,9 @@ Reejecuciones en `/tmp/paper024`, fuera del repositorio:
 - M87* HOPS defecto: 23/42; solo cambia `q_BH` en `covarianza_cruzada.csv`.
 - M87* HOPS `min_uncorrected`: 26/42; CSV idénticos, incluido el inventario.
 - M87* HOPS con `--diag-leakage`: `fuga_pol_2pa_q_lt_0p05 = 7/8`, `fuga_pol_pa_q_lt_0p05 = 7/8`, `fuga_pol_mlin_q_lt_0p05 = 5/8`.
+
+## Revisión para la publicación
+
+- El manuscrito y los metadatos indican que v0.2.4 está publicada en https://github.com/garciaojedajoseignacio/vlbi-pol-audit con el tag `v0.2.4`.
+- Se actualizó a v0.2.4 la mención del aviso de nulos degenerados, se añadió v0.2.4 a la verificación de los hashes de entrada y se precisó que la ventana de 10--120 s de la inyección de ráfagas es la predeterminada.
+- Se actualizaron README y `docs/HISTORY.md`. La traducción Markdown anterior (`stokes_v_bounds_v021_en.md`) conserva su contenido histórico e incluye un aviso que remite al manuscrito actual.
