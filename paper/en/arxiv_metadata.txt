@@ -2,7 +2,7 @@ arXiv Submission Metadata (Draft - Ready for Author Review)
 ===========================================================
 
 Title:
-A Noise-Bias-Free Cross-Band Method for Upper Limits on Short-Timescale Stokes V Variability in EHT 2017 VLBI Data (vlbi-pol-audit v0.2.1)
+A Noise-Bias-Free Cross-Band Method for Upper Limits on Short-Timescale Stokes V Variability in EHT 2017 VLBI Data (vlbi-pol-audit v0.2.4)
 
 Authors:
 Jose Ignacio Garcia Ojeda (Actimbar SpA, Osorno, Chile)
@@ -19,7 +19,7 @@ Cross-List Category:
 astro-ph.HE (High Energy Astrophysical Phenomena)
 
 Comments:
-21 pages, 8 figures, 4 tables. Methodological study; open-source software vlbi-pol-audit v0.2.1 (MIT License) available at https://github.com/garciaojedajoseignacio/vlbi-pol-audit
+23 pages, 8 figures, 4 tables. Methodological study; open-source software vlbi-pol-audit v0.2.4 (MIT License). Repository: https://github.com/garciaojedajoseignacio/vlbi-pol-audit (public main at v0.2.2; v0.2.4 local, not yet pushed)
 
 Keywords:
 techniques: interferometric -- techniques: polarimetric -- methods: statistical -- black hole physics -- Galaxy: center -- galaxies: individual (M87)
@@ -29,7 +29,7 @@ Creative Commons Attribution 4.0 International (CC BY 4.0)
 (Alternative if required by a target journal: arXiv.org perpetual, non-exclusive license 1.0)
 
 Abstract (1722 / 1920 ASCII characters):
-We present a reproducible method to set upper limits on short-timescale variability (tau in [10, 120] s) of the signed net circular polarization, v_net = Re(V/I), in public intra-site baseline visibilities from the Event Horizon Telescope (EHT) 2017 campaign. The method is implemented in the open-source Python package vlbi-pol-audit (v0.2.1). The main estimator uses the cross-covariance and the cross-structure function between the independent hi and lo sub-bands (centered at 229.1 and 227.1 GHz). Under independent thermal noise in the two sub-bands, the cross estimator is free of the additive thermal-noise variance bias, and working with signed Re(V/I) avoids the Rice bias associated with |V|. Using the 24 public UVFITS files of Sgr A* (2024-D02-01, DOI 10.25739/k39c-mh27) and M87* (2023-D01-01, DOI 10.25739/q46m-m857), with 68,503 records and 29,937 hi/lo pairs, the combined 95% upper limit (UL95) on Sgr A* is 0.0350-0.0438% and the conservative limit (worst day-pipeline set) is 0.1723%, with no significant excess over the M87* HOPS instrumental control (q_BH = 0.9767 across all three bins). As an additional instrumental reference, the 8 M87* HOPS ALMArot files give a combined 95% upper limit of 0.1250-0.1661% and a conservative limit of 0.2702%, with band-dependent sign changes in the mean v_net consistent with residual R/L gain offsets. We also document why an analogous audit of the 2017 calibrators 3C 279 and OJ 287 is currently blocked by the lack of public full-Stokes calibrated UVFITS, and why their high linear polarization (m_L ~ 5-15%) means they are not guaranteed nulls of V = 0. This is a methodological bounding study and does not claim a detection of variable circular polarization.
+We present a reproducible method to set upper limits on short-timescale variability (tau in [10, 120] s) of the signed net circular polarization, v_net = Re(V/I), in public intra-site baseline visibilities from the Event Horizon Telescope (EHT) 2017 campaign. The method is implemented in the open-source Python package vlbi-pol-audit (v0.2.4). The main estimator uses the cross-covariance and the cross-structure function between the independent hi and lo sub-bands (centered at 229.1 and 227.1 GHz). Under independent thermal noise in the two sub-bands, the cross estimator is free of the additive thermal-noise variance bias, and working with signed Re(V/I) avoids the Rice bias associated with |V|. Using the 24 public UVFITS files of Sgr A* (2024-D02-01, DOI 10.25739/k39c-mh27) and M87* (2023-D01-01, DOI 10.25739/q46m-m857), with 68,503 records and 29,937 hi/lo pairs, the combined 95% upper limit (UL95) on Sgr A* is 0.0350-0.0438% and the conservative limit (worst day-pipeline set) is 0.1723%, with no significant excess over the M87* HOPS instrumental control (q_BH = 0.9767 across all three bins). As an additional instrumental reference, the 8 M87* HOPS ALMArot files give a combined 95% upper limit of 0.1250-0.1661% and a conservative limit of 0.2702%, with band-dependent sign changes in the mean v_net consistent with residual R/L gain offsets. We also document why an analogous audit of the 2017 calibrators 3C 279 and OJ 287 is currently blocked by the lack of public full-Stokes calibrated UVFITS, and why their high linear polarization (m_L ~ 5-15%) means they are not guaranteed nulls of V = 0. This is a methodological bounding study and does not claim a detection of variable circular polarization.
 
 Submission Package Files (in paper/en/):
 - main.tex
