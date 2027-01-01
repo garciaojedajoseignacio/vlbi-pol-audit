@@ -1,0 +1,47 @@
+name: pytest
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: pytest (${{ matrix.ref }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: main
+            python: "3.13"
+          - ref: v0.2.2
+            python: "3.13"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.lock.txt ]; then
+            pip install -r requirements.lock.txt
+          fi
+          pip install -e ".[test]"
+          pip install pytest-cov
+
+      - name: Run pytest with coverage
+        env:
+          MPLCONFIGDIR: /tmp/mpl-vpa
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          # Sin VPA_DATA: la suite sintética + unitarias deben pasar; el lector real se omite.
+          python -m pytest -q --cov=vlbi_pol_audit --cov-report=term-missing
