@@ -2,6 +2,29 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/); versionado semántico.
 
+## [0.2.2] — 2027-01-01
+
+### Añadido
+- Parámetro opcional `lang` en `plots.py` (`"es"` por defecto, `"en"` para etiquetas en inglés),
+  retrocompatible: las corridas y la suite no cambian.
+- Manuscrito metodológico en inglés (`paper/en/`): LaTeX (`main.tex`/`main.pdf`), traducción Markdown,
+  `references.bib`, metadatos arXiv y 8 figuras regeneradas (Sgr A* vs M87* y referencia M87* HOPS).
+
+### Corregido
+- Etiquetas y leyendas ilegibles en las figuras de auditoría (eje \(r_g/c\), ticks de inyección,
+  panel de calidad con muchos archivos).
+
+### Sin cambios
+- Estimadores, lectores UVFITS, nulos, CLI de auditoría y salidas numéricas de H1′: idénticos a `0.2.1`
+  (36/36 pruebas con datos reales).
+
+## [0.2.1] — 2026-12-31
+
+### Corregido
+- Tres correcciones críticas de la auditoría `0.2.0` (baselines vacíos / `--sf-class`, ejes FITS por `CTYPEk`,
+  guardia de grados de libertad y nulo exacto de ráfagas). H1′ reproducido byte a byte. Ver
+  `docs/AUDITORIA_0.2.0_20261231.md` y `docs/HISTORY.md`.
+
 ## [0.2.0] — 2026-11-29
 
 ### Añadido

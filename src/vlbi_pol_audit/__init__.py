@@ -8,4 +8,4 @@ Métodos validados en el informe H1' (resultados_gaps, 28-nov-2026):
   * fuente de referencia (M87*) como control instrumental,
   * inyección/recuperación de ráfagas con semilla fija.
 """
-__version__ = "0.2.1"
+__version__ = "0.2.2"
