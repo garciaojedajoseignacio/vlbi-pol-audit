@@ -65,7 +65,7 @@ def vnet_per_scan(S, path, clase="intra", lang="es"):
     plt.close(fig)
 
 
-def structure_functions(sf, C, path, target="SGRA", lang="es"):
+def structure_functions(sf, C, path, target="SGRA", lang="es", control="M87", control_pipelines=("hops",)):
     en = (lang == "en")
     t_lbl = _src_label(target, lang)
     fig, axs = plt.subplots(1, 2, figsize=(12.6, 4.8))
@@ -91,9 +91,11 @@ def structure_functions(sf, C, path, target="SGRA", lang="es"):
             label=(f"{t_lbl}: conservative 95% UL (worst set)" if en
                    else f"{target}: cota conservadora (peor conjunto)"))
     if "amp_control_rms" in C and C["amp_control_rms"].notna().any():
+        pipes = ", ".join(str(x).upper() for x in (control_pipelines or ()))
+        c_lbl = " ".join(x for x in (_SRC_DISPLAY.get(control, control), pipes) if x)
         ax.plot(tc, 100 * np.abs(C.amp_control_rms), "s--",
-                label=("Control (M87* HOPS): |shared rms|" if en
-                       else "control (M87* HOPS): |rms compartido|"))
+                label=(f"Control ({c_lbl}): |shared rms|" if en
+                       else f"control ({c_lbl}): |rms compartido|"))
         ax.plot(tc, 100 * C.amp_exceso_UL95, "^:",
                 label=(f"{t_lbl}: 95% UL on excess over control" if en
                        else f"{target}: cota 95 % exceso sobre control"))

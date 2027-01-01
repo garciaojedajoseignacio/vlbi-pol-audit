@@ -109,7 +109,8 @@ def run(
     R, inv = load_records(files, p["snr_min"], csvs, include_linear=include_linear)
     for c in ("source", "band", "pipeline", "stage", "clase", "bl", "st1", "st2", "file"):
         R[c] = R[c].astype(str)
-    inv.to_csv(os.path.join(outdir, "inventario.csv"), index=False)
+    # load_records guarda el nombre base. Solo se ordena el inventario escrito; el procesamiento no cambia.
+    inv.sort_values("file", kind="stable").to_csv(os.path.join(outdir, "inventario.csv"), index=False)
     res: dict[str, Any] = dict(n_registros=int(len(R)))
 
     # --- diagnósticos
@@ -140,7 +141,11 @@ def run(
             fuga_pol_pa_q_lt_0p05=f"{int((L.q_BH_pa < 0.05).sum()) if len(L) else 0}/{len(L)}",
             fuga_pol_2pa_q_lt_0p05=f"{int((L.q_BH_2pa < 0.05).sum()) if len(L) else 0}/{len(L)}",
         )
-    del Rf
+    if p["plots"]:
+        # Conserva solo las columnas que usa plots.quality_panel (memoria acotada); evita recalcular las marcas.
+        Rf = Rf[["clase", "file", "snrI", "flag_low_el", "flag_snr_drop"]]
+    else:
+        del Rf
 
     # --- emparejamiento hi/lo
     if p["pairing"] == "legacy_round":
@@ -283,8 +288,9 @@ def run(
         from . import plots
         plots.vnet_per_scan(S, os.path.join(figdir, "vnet_por_scan.png"))
         if len(SF) and len(C):
-            plots.structure_functions(SF, C, os.path.join(figdir, "sf_cruzada_y_cotas.png"), p["target"])
-        plots.quality_panel(dg.artefact_flags(R, p["el_min_deg"], p["snr_drop_frac"]), S, os.path.join(figdir, "calidad.png"))
+            plots.structure_functions(SF, C, os.path.join(figdir, "sf_cruzada_y_cotas.png"), p["target"],
+                                      control=p["control"], control_pipelines=p["control_pipelines"])
+        plots.quality_panel(Rf, S, os.path.join(figdir, "calidad.png"))
         if not p["skip_injection"] and len(DI):
             plots.injection_curves(DI, os.path.join(figdir, "inyeccion_rafagas.png"))
     res["tiempo_s"] = round(time.time() - t0, 1)
