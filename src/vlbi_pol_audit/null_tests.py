@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import logging
 import zlib
+from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
+from numpy.typing import ArrayLike
 
 from .estimators import EXACT_FLIP_MAX_SCANS, lag_pairs, summarize_bounds
 
@@ -23,13 +26,13 @@ log = logging.getLogger("vlbi_pol_audit")
 FARADAY_HI_LO = 0.974   # (229/227)^-3, conversión de Faraday en régimen delgado (informe H1')
 
 
-def substream(seed, *key):
+def substream(seed: int, *key: Any) -> np.random.Generator:
     """Generador determinista e independiente del orden de ejecución: semilla = (seed, crc32(clave))."""
     k = zlib.crc32("|".join(map(str, key)).encode())
     return np.random.default_rng(np.random.SeedSequence([int(seed), k]))
 
 
-def exact_sign_flips(n_scans):
+def exact_sign_flips(n_scans: int) -> np.ndarray:
     """Enumera exactamente las 2^n_scans combinaciones de signos {-1, +1} (para n_scans <= 9)."""
     n_scans = int(n_scans)
     if n_scans < 1 or n_scans > EXACT_FLIP_MAX_SCANS:
@@ -39,8 +42,15 @@ def exact_sign_flips(n_scans):
     return np.where(bits, 1.0, -1.0)
 
 
-def reference_control(sf, target="SGRA", control="M87", control_pipelines=("hops",), component="Re(V/I)",
-                      rg_c_s=None, tau_max_s=120.0):
+def reference_control(
+    sf: pd.DataFrame | None,
+    target: str = "SGRA",
+    control: str = "M87",
+    control_pipelines: Sequence[str] = ("hops",),
+    component: str = "Re(V/I)",
+    rg_c_s: float | None = None,
+    tau_max_s: float = 120.0,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Compara D_x(tau) de la fuente objetivo con el control (combinación 1/sd^2 entre conjuntos) y produce
     las cotas: combinada, conservadora (máximo por conjunto) y en exceso del control."""
     from .estimators import RG_C_S
@@ -52,27 +62,43 @@ def reference_control(sf, target="SGRA", control="M87", control_pipelines=("hops
     return summarize_bounds(tgt, ctl, rg_c_s or RG_C_S.get(target, np.nan), tau_max_s)
 
 
-def boxcar_signal(t, t0s, dur, amp):
+def boxcar_signal(t: ArrayLike, t0s: ArrayLike, dur: float, amp: float) -> np.ndarray:
     """Suma de ráfagas cuadradas [t0, t0+dur) de amplitud amp."""
-    s = np.zeros_like(t, dtype=float)
+    t_arr = np.asarray(t, float)
+    s = np.zeros_like(t_arr, dtype=float)
     for x in np.atleast_1d(t0s):
-        s[(t >= x) & (t < x + dur)] += amp
+        s[(t_arr >= x) & (t_arr < x + dur)] += amp
     return s
 
 
-def _stat(a, b, pairs):
+def _stat(a: np.ndarray, b: np.ndarray, pairs: tuple[np.ndarray, np.ndarray]) -> float:
     i, j = pairs
     return float(np.mean((a[j] - a[i]) * (b[j] - b[i])) / 2)
 
 
-def burst_detection(t, a, b, scan, rng, durs=(20.0, 60.0), rates=(2.0, 10.0),
-                    amps=(0.0005, 0.001, 0.002, 0.004, 0.008), nnull=300, ninj=60, tau_window=(10.0, 120.0),
-                    faraday=FARADAY_HI_LO):
+def burst_detection(
+    t: ArrayLike,
+    a: ArrayLike,
+    b: ArrayLike,
+    scan: ArrayLike,
+    rng: int | np.random.Generator | None,
+    durs: Sequence[float] = (20.0, 60.0),
+    rates: Sequence[float] = (2.0, 10.0),
+    amps: Sequence[float] = (0.0005, 0.001, 0.002, 0.004, 0.008),
+    nnull: int = 300,
+    ninj: int = 60,
+    tau_window: tuple[float, float] = (10.0, 120.0),
+    faraday: float = FARADAY_HI_LO,
+) -> tuple[pd.DataFrame, dict[str, Any]]:
     """Fracción de detección de ráfagas inyectadas. Estadístico: D_x en tau_window (≈1–6 r_g/c de Sgr A*).
     Umbral: percentil 95 del nulo por inversión de signo por scan de los datos SIN inyección.
+    Usa T = t.max() - t.min() y tiempos de inicio en [t.min(), t.max()] para ser invariante al origen de t.
     Devuelve (tabla, info) con A_95 = mínima amplitud detectada en ≥95 % de las inyecciones."""
-    t = np.asarray(t, float); a0 = np.asarray(a, float) - np.mean(a); b0 = np.asarray(b, float) - np.mean(b)
-    i, j, _ = lag_pairs(t, np.array(tau_window))
+    gen = np.random.default_rng(rng)
+    t_arr = np.asarray(t, float)
+    a0 = np.asarray(a, float) - np.mean(a)
+    b0 = np.asarray(b, float) - np.mean(b)
+    i, j, _ = lag_pairs(t_arr, np.array(tau_window))
     pairs = (i, j)
     usc, inv = np.unique(np.asarray(scan), return_inverse=True)
     n_scans = len(usc)
@@ -83,24 +109,26 @@ def burst_detection(t, a, b, scan, rng, durs=(20.0, 60.0), rates=(2.0, 10.0),
         null = np.array([_stat(a0 * s[inv], b0, pairs) for s in signs])
         exact_null = True
     else:
-        null = np.array([_stat(a0 * rng.choice([-1., 1.], n_scans)[inv], b0, pairs) for _ in range(nnull)])
+        null = np.array([_stat(a0 * gen.choice([-1., 1.], n_scans)[inv], b0, pairs) for _ in range(nnull)])
         exact_null = False
     thr = float(np.percentile(null, 95)); obs = _stat(a0, b0, pairs)
     p_obs = float(np.mean(null >= obs)) if exact_null else float((1 + np.sum(null >= obs)) / (nnull + 1))
-    T = t.max()
+    t_min = float(t_arr.min())
+    t_max = float(t_arr.max())
+    T = max(t_max - t_min, 0.0)
     rows = []
     for dur in durs:
         for rate in rates:
             for A in amps:
                 det = 0
                 for _ in range(ninj):
-                    s = boxcar_signal(t, rng.uniform(0, T, rng.poisson(rate * T / 3600.0)), dur, A)
+                    s = boxcar_signal(t_arr, gen.uniform(t_min, t_max, gen.poisson(rate * T / 3600.0)), dur, A)
                     s -= s.mean()
                     det += _stat(a0 + s, b0 + faraday * s, pairs) > thr
                 rows.append(dict(dur_s=dur, rate_h=rate, A=A, frac_detect=det / ninj, obs=obs, thr95=thr,
                                  p_obs=p_obs))
     D = pd.DataFrame(rows)
-    a95 = {}
+    a95: dict[str, float | None] = {}
     for (dur, rate), g in D.groupby(["dur_s", "rate_h"]):
         ok = g[g.frac_detect >= 0.95]
         a95[f"dur{dur:g}s_rate{rate:g}h"] = float(ok.A.min()) if len(ok) else None
@@ -110,22 +138,30 @@ def burst_detection(t, a, b, scan, rng, durs=(20.0, 60.0), rates=(2.0, 10.0),
                    nulo_exacto=exact_null, n_scans=n_scans)
 
 
-def recover_burst(t, a, b, sa, sb, dur_grid=None, step_s=None):
+def recover_burst(
+    t: ArrayLike,
+    a: ArrayLike,
+    b: ArrayLike,
+    sa: ArrayLike,
+    sb: ArrayLike,
+    dur_grid: ArrayLike | None = None,
+    step_s: float | None = None,
+) -> dict[str, float]:
     """Recupera (t0, duración, amplitud) de UNA ráfaga cuadrada por filtro adaptado en cada banda:
     para cada (t0, dur) se ajusta por mínimos cuadrados ponderados y = c + A·box y se maximiza la mejora de chi^2
     de la serie promedio. La amplitud se reporta por banda y como estimador CRUZADO sign·sqrt(|A_hi A_lo|),
     sign(A_hi+A_lo)·sqrt(max(A_hi A_lo, 0)): su esperanza no tiene sesgo
     de ruido positivo (bandas independientes); vale 0 si las bandas discrepan en signo."""
-    t = np.asarray(t, float); a = np.asarray(a, float); b = np.asarray(b, float)
+    t_arr = np.asarray(t, float); a_arr = np.asarray(a, float); b_arr = np.asarray(b, float)
     wa, wb = 1 / np.asarray(sa, float) ** 2, 1 / np.asarray(sb, float) ** 2
-    y = (wa * a + wb * b) / (wa + wb); wy = wa + wb
-    dt = np.median(np.diff(np.sort(t)))
+    y = (wa * a_arr + wb * b_arr) / (wa + wb); wy = wa + wb
+    dt = np.median(np.diff(np.sort(t_arr)))
     step = step_s or dt
     if dur_grid is None:
         dur_grid = np.arange(dt, 40 * dt + dt / 2, dt)
-    starts = np.arange(t.min(), t.max(), step)
+    starts = np.arange(t_arr.min(), t_arr.max(), step)
 
-    def fit(x, w, box):
+    def fit(x: np.ndarray, w: np.ndarray, box: np.ndarray) -> tuple[float, float]:
         W, Wb, Wbb = w.sum(), (w * box).sum(), (w * box).sum()
         Wy, Wby = (w * x).sum(), (w * box * x).sum()
         det = W * Wbb - Wb * Wb
@@ -134,22 +170,22 @@ def recover_burst(t, a, b, sa, sb, dur_grid=None, step_s=None):
         A = (W * Wby - Wb * Wy) / det
         return A, A * A * det / W             # mejora de chi^2 = A^2 * Var_w(box) * sum(w)
 
-    best = (-np.inf, None, None)
+    best: tuple[float, float | None, float | None] = (-np.inf, None, None)
     for dur in dur_grid:
         for t0 in starts:
-            box = ((t >= t0) & (t < t0 + dur)).astype(float)
+            box = ((t_arr >= t0) & (t_arr < t0 + dur)).astype(float)
             if box.sum() < 1:
                 continue
             A, dchi = fit(y, wy, box)
             if dchi > best[0]:
                 best = (dchi, t0, dur)
     _, t0, dur = best
-    box = ((t >= t0) & (t < t0 + dur)).astype(float)
-    Ah, _ = fit(a, wa, box); Al, _ = fit(b, wb, box); Am, dchi = fit(y, wy, box)
+    box = ((t_arr >= t0) & (t_arr < t0 + dur)).astype(float)
+    Ah, _ = fit(a_arr, wa, box); Al, _ = fit(b_arr, wb, box); Am, dchi = fit(y, wy, box)
     return dict(t0=float(t0), dur=float(dur), A_mean=float(Am), A_hi=float(Ah), A_lo=float(Al),
                 A_cross=float(np.sign(Ah + Al) * np.sqrt(max(Ah * Al, 0.0))), dchi2=float(dchi))
 
 
-def faraday_ratio(f_hi_ghz=229.1, f_lo_ghz=227.1, index=-3.0):
+def faraday_ratio(f_hi_ghz: float = 229.1, f_lo_ghz: float = 227.1, index: float = -3.0) -> float:
     """Cociente de conversión de Faraday entre sub-bandas, V ∝ nu^index (régimen delgado: index ≈ -3)."""
     return (f_hi_ghz / f_lo_ghz) ** index

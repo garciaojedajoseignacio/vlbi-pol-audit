@@ -128,6 +128,15 @@ def elevation_deg(lat, lon, ra, dec, jd):
     return np.rad2deg(np.arcsin(np.clip(s, -1, 1)))
 
 
+def parallactic_angle_deg(lat, lon, ra, dec, jd):
+    """Ángulo paraláctico psi [grados] para antena alt-az en (lat, lon) [rad] observando (ra, dec) [rad]."""
+    ha = gmst_rad(jd) + lon - ra
+    return np.rad2deg(np.arctan2(
+        np.cos(lat) * np.sin(ha),
+        np.sin(lat) * np.cos(dec) - np.cos(lat) * np.sin(dec) * np.cos(ha),
+    ))
+
+
 def define_scans(t_h, gap_s=SCAN_GAP_S):
     """Id de scan: un salto temporal > gap_s inicia un scan nuevo."""
     t = np.asarray(t_h, float)
@@ -155,9 +164,11 @@ def _find_axis(hd, name):
     return None
 
 
-def read_uvfits(path, backend="numpy"):
+def read_uvfits(path, backend="numpy", include_linear=False):
     """Lee un UVFITS EHT (1 IF, 1 canal, 4 productos) -> DataFrame canónico (sin cortes de S/N).
-    backend='numpy' (lector propio, sin astropy) o 'astropy' (contraste)."""
+    backend='numpy' (lector propio, sin astropy) o 'astropy' (contraste).
+    Si include_linear=True, añade m_lin = |P|/|I| (con Q=(RL+LR)/2, U=i(LR-RL)/2 -> |P|=sqrt((|RL|^2+|LR|^2)/2))
+    y los ángulos paralácticos pa1, pa2 [grados] para el diagnóstico opcional de fuga Q,U -> V."""
     meta = parse_name(path)
     if backend == "astropy":
         from astropy.io import fits  # opcional
@@ -232,6 +243,17 @@ def read_uvfits(path, backend="numpy"):
         V_re=V.real.astype(np.float32), V_im=V.imag.astype(np.float32),
         sigma_I=sI.astype(np.float32)))
     df["sigma_V"] = df["sigma_I"]
+    if include_linear:
+        RL = d[:, 2, 0] + 1j * d[:, 2, 1]
+        LR = d[:, 3, 0] + 1j * d[:, 3, 1]
+        P_abs = np.sqrt(0.5 * (np.abs(RL) ** 2 + np.abs(LR) ** 2))
+        absI = np.abs(I)
+        ok_lin = np.isfinite(sig[:, 2]) & np.isfinite(sig[:, 3]) & (sig[:, 2] > 0) & (sig[:, 3] > 0) & (absI > 0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            m_lin = np.where(ok_lin, P_abs / absI, np.nan)
+        df["m_lin"] = m_lin.astype(np.float32)
+        df["pa1"] = parallactic_angle_deg(lat1, lon1, ra, dec, jd).astype(np.float32)
+        df["pa2"] = parallactic_angle_deg(lat2, lon2, ra, dec, jd).astype(np.float32)
     for k, val in meta.items():
         df[k] = val
     df["freq_GHz"] = np.float32(freq / 1e9)

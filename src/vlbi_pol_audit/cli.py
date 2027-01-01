@@ -56,7 +56,8 @@ def cmd_audit(a):
                   control_pipelines=a.control_pipelines, exclude_stage=a.exclude_stage or None, nperm=a.nperm, nsim=a.nsim,
                   nnull=a.nnull, ninj=a.ninj, tau_max_s=a.tau_max, el_min_deg=a.el_min, snr_drop_frac=a.snr_drop_frac,
                   skip_injection=a.skip_injection, skip_crosscov=a.skip_crosscov, plots=not a.no_plots,
-                  pairing=a.pairing, export_series=a.export_series, series_max_per_group=a.series_max_per_group, sf_class=a.sf_class)
+                  pairing=a.pairing, export_series=a.export_series, series_max_per_group=a.series_max_per_group, sf_class=a.sf_class,
+                  bh_method=a.bh_method, diag_leakage=a.diag_leakage)
     inputs, extra = [], {}
     try:
         inv = vio.discover_uvfits(a.data, {params["target"], params["control"]}, params["exclude_stage"])
@@ -138,6 +139,10 @@ def main(argv=None):
                     help="exporta además series_hi_lo.csv (Re(V/I) con signo por visibilidad, pares hi/lo) para el visor")
     au.add_argument("--series-max-per-group", type=int, default=2000,
                     help="diezmado determinista de series_hi_lo.csv por (fuente, día, pipeline, clase); 0 = sin diezmar")
+    au.add_argument("--bh-method", choices=["bonferroni_min", "separate", "min_uncorrected"], default="bonferroni_min",
+                    help="ajuste BH-FDR sobre (p_perm, p_flip): 'bonferroni_min' (def., riguroso), 'separate' (FDR por nulo) o 'min_uncorrected' (legado v0.2.2/H1')")
+    au.add_argument("--diag-leakage", action="store_true",
+                    help="habilita el diagnóstico opcional de fuga Q,U -> V (correlación con |P|/I y ángulo paraláctico; escribe diag_fuga_pol.csv)")
     au.set_defaults(func=cmd_audit)
     st = sub.add_parser("selftest", help="autoverificación sintética (sin datos)")
     st.add_argument("--out", required=True, help="carpeta de salida (selftest.json + run_metadata.json)")
