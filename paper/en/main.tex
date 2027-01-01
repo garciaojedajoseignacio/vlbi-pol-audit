@@ -1,0 +1,572 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{seqsplit}
+\usepackage{xurl}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[authoryear,round]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible
+}
+
+\newcommand{\sgra}{Sgr~A$^{*}$}
+\newcommand{\meightyseven}{M87$^{*}$}
+\newcommand{\vnet}{v_{\mathrm{net}}}
+\newcommand{\pkg}{\texttt{vlbi-pol-audit}}
+\newcommand{\sha}[1]{{\ttfamily\scriptsize\seqsplit{#1}}}
+\newcommand{\fpath}[1]{{\ttfamily\scriptsize\path{#1}}}
+
+\title{A Noise-Bias-Free Cross-Band Method for Upper Limits on Short-Timescale Stokes $V$ Variability in EHT 2017 VLBI Data (\texttt{vlbi-pol-audit} v0.2.1)}
+
+\author{%
+  Jos\'e Ignacio Garc\'ia Ojeda\thanks{%
+    Actimbar SpA, Osorno, Chile (Independent Researcher).
+    ORCID: \texttt{0009-0004-6362-4264}; Email: \texttt{garciaojedajoseignacio@gmail.com}.
+  }\\
+  \small Actimbar SpA, Osorno, Chile
+}
+
+\date{January 1, 2027 (UTC-3)}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Software and version:} \pkg\ \texttt{v0.2.1} (\url{https://github.com/garciaojedajoseignacio/vlbi-pol-audit}, codebase at commit \texttt{50a2530d29c975e934f4b49c88df5de2ec15f7d4}).\\
+\textbf{Nature of this work:} Methodological bounding and reproducible validation study. \textbf{This work does not constitute an astrophysical discovery} or a positive detection of variable circular polarization.
+
+\begin{abstract}
+% Based on pendientes/publicacion_paper/arxiv/metadatos_arxiv_propuestos.md (1,663 ASCII characters, within the 1,920-character arXiv metadata limit).
+We present a reproducible method to set upper limits on short-timescale variability ($\tau \in [10, 120]\,\mathrm{s}$) of the signed net circular polarization, $\vnet = \mathrm{Re}(V/I)$, in public intra-site baseline visibilities from the Event Horizon Telescope (EHT) 2017 campaign. The method is implemented in the open-source Python package \pkg\ (\texttt{v0.2.1}). The main estimator uses the cross-covariance and the cross-structure function between the independent \texttt{hi} and \texttt{lo} sub-bands (centered at $229.1$ and $227.1\,\mathrm{GHz}$). Under independent thermal noise in the two sub-bands, the cross estimator is free of the additive thermal-noise variance bias, and working with signed $\mathrm{Re}(V/I)$ avoids the Rice bias associated with $|V|$. Using the 24 public UVFITS files of \sgra\ (\texttt{2024-D02-01}, DOI \path{10.25739/k39c-mh27}) and \meightyseven\ (\texttt{2023-D01-01}, DOI \path{10.25739/q46m-m857}), with 68,503 records and 29,937 \texttt{hi/lo} pairs, the combined 95\% upper limit (UL95) on \sgra\ is $0.0350\text{--}0.0438\%$ and the conservative limit (worst day-pipeline set) is $0.1723\%$, with no significant excess over the \meightyseven\ HOPS instrumental control ($q_{\mathrm{BH}} = 0.9767$ across all three bins). As an additional instrumental reference, the 8 \meightyseven\ HOPS \texttt{ALMArot} files give a combined 95\% upper limit of $0.1250\text{--}0.1661\%$ and a conservative limit of $0.2702\%$, with band-dependent sign changes in the mean $\vnet$ consistent with residual R/L gain offsets. We also document why an analogous audit of the 2017 calibrators 3C~279 and OJ~287 is currently blocked by the lack of public full-Stokes calibrated UVFITS, and why their high linear polarization ($m_L \sim 5\text{--}15\%$) means they are not guaranteed nulls of $V = 0$. This is a methodological bounding study and does not claim a detection of variable circular polarization.
+\end{abstract}
+
+\noindent\textbf{Keywords:} techniques: interferometric --- techniques: polarimetric --- methods: statistical --- black hole physics --- Galaxy: center --- galaxies: individual (M87)
+
+\section{Introduction}
+\label{sec:intro}
+
+Circular polarimetry (Stokes $V$) in very long baseline interferometry (VLBI) at $230\,\mathrm{GHz}$ is sensitive to plasma composition, magnetic field geometry, and Faraday conversion near the event horizon of supermassive black holes \citep{Bower2018,EHT2023_P2,EHT2024_P1,Emami2021}. However, measuring or bounding rapid variability in $V/I$ from public calibrated EHT data products faces three well-known instrumental and statistical obstacles:
+
+\begin{enumerate}
+  \item \textbf{Rice bias in the modulus $|V|$:} operating on $|V|/I$ in the low signal-to-noise regime introduces a positive bias of order $\sigma_V \sqrt{\pi/2}$ \citep{Rice1944,Rice1945} that depends on instantaneous sensitivity and can be mistaken for real variability.
+  \item \textbf{R/L calibration floor and polarimetric leakage:} relative gains between right- and left-hand circular polarizations ($g_R/g_L$) and instrumental leakage terms (\emph{D-terms}; \citealp{Hamaker1996,EHT2019_P9}) mix Stokes $I$, $Q$, and $U$ into $V$. In the public EHT 2017 products, the R/L gain calibration of \sgra\ and \meightyseven\ CASA assumes $V_{\mathrm{intrinsic}} = 0$, which attenuates slow variations and sets a systematic floor of $\sim 0.8\text{--}1\%$ between sub-bands and pipelines.
+  \item \textbf{Thermal noise in auto-variances:} the standard temporal variance of $v(t)$ within a single band contains the additive term $\langle \epsilon^2 \rangle > 0$, whose subtraction depends on the accuracy of the visibility weights.
+\end{enumerate}
+
+The objective of this work is \textbf{strictly methodological}: to document a noise-bias-free cross-band estimator implemented in \pkg\ \texttt{v0.2.1}, verify its exact reproducibility on public EHT 2017 data, quantify the \meightyseven\ HOPS instrumental reference, and state explicitly what can and cannot be claimed with the available software and data.
+
+\section{Methodology}
+\label{sec:methods}
+
+\subsection{Public Data and Traceability}
+\label{sec:data}
+
+The primary analysis uses exclusively public calibrated EHT 2017 data products released under the ODC-PDDL 1.0 license:
+
+\begin{itemize}
+  \item \textbf{\sgra\ (target):} product \texttt{2024-D02-01} \citep{EHT2024_D1,EHT2024_P1}, 8 UVFITS files corresponding to days of year (DOY) 096 and 097, \texttt{hi} ($229.1\,\mathrm{GHz}$) and \texttt{lo} ($227.1\,\mathrm{GHz}$) sub-bands, processed with the CASA (rPICARD; \citealp{Janssen2019}) and EHT-HOPS \citep{Blackburn2019} pipelines.
+  \item \textbf{\meightyseven\ (instrumental control):} product \texttt{2023-D01-01} \citep{EHT2023_D2,EHT2023_P2}, 16 UVFITS files (DOY 095, 096, 100, and 101; \texttt{hi}/\texttt{lo}; CASA and HOPS \texttt{ALMArot}). The 8 HOPS \texttt{zbl-dtcal+selfcal} files are excluded by default (\texttt{--exclude-stage zbl}) because zero-baseline self-calibration absorbs intra-site signal.
+\end{itemize}
+
+Each run generates \texttt{run\_metadata.json} containing the SHA-256 hashes of all input UVFITS files, dependency versions, CLI parameters, and the pseudorandom seed. Appendix~\ref{app:hashes_in} lists all 24 verified SHA-256 hashes. The built-in reader (\texttt{fitsio.py}) implements the FITS/UVFITS random-groups specification and AIPS AN tables \citep{Pence2010} without requiring \texttt{astropy} at runtime, and is cross-checked against \texttt{astropy} in the test suite.
+
+\subsection{Sign Preservation and IAU/IEEE Convention}
+\label{sec:convention}
+
+Following the IAU/IEEE radio interferometry convention \citep{Hamaker1996}, we form from the circular correlations $RR$ and $LL$:
+\begin{equation}
+  I = \frac{RR + LL}{2}, \qquad
+  V = \frac{RR - LL}{2}, \qquad
+  \vnet = \mathrm{Re}\!\left(\frac{V}{I}\right).
+  \label{eq:stokes}
+\end{equation}
+
+On a near-zero-spacing intra-site baseline (ALMA--APEX, \texttt{AA-AP}), the visibility measures the integrated flux without resolving microarcsecond-scale structure, so $\mathrm{Re}(V/I)$ preserves the sign of the net circular polarization and $\mathrm{Im}(V/I)$ serves as a control channel for noise and phase errors. Physical timescales are expressed in gravitational time units $r_g/c = GM/c^3$, using $M_{\mathrm{Sgr\,A^*}} = 4.0 \times 10^6\,M_\odot$ ($r_g/c = 19.70\,\mathrm{s}$; \citealp{EHT2022_P7}) and $M_{\mathrm{M87^*}} = 6.5 \times 10^9\,M_\odot$ ($r_g/c = 32{,}017\,\mathrm{s} \approx 8.9\,\mathrm{h}$; \citealp{EHT2019_P6}).
+
+\subsection{\texttt{hi/lo} Sub-Band Pairing}
+\label{sec:pairing}
+
+Records from the \texttt{hi} and \texttt{lo} sub-bands are paired by default via one-to-one nearest-neighbor matching with a $\pm 5\,\mathrm{s}$ tolerance (\texttt{--pairing nearest}), avoiding the rounding collisions at $x5.000\,\mathrm{s}$ boundaries observed in the legacy \path{round(jd*86400/10)} pairing (\texttt{--pairing legacy\_round}).
+
+\subsection{Noise-Bias-Free Cross Estimator}
+\label{sec:estimator}
+
+\paragraph{Two-band signal-plus-noise model.}
+For each paired $10\,\mathrm{s}$ visibility record $k$ at epoch $t_k$ belonging to scan $m(k)$, let $v_{\mathrm{hi}, k} = \mathrm{Re}(V/I)_{\mathrm{hi}, k}$ and $v_{\mathrm{lo}, k} = \mathrm{Re}(V/I)_{\mathrm{lo}, k}$ denote the signed circular-polarization ratios in the disjoint \texttt{hi} ($229.1\,\mathrm{GHz}$) and \texttt{lo} ($227.1\,\mathrm{GHz}$) sub-bands, with formal thermal uncertainties $\sigma_{\mathrm{hi}, k} = \sigma_{V,\mathrm{hi}, k}/|I_{\mathrm{hi}, k}|$ and $\sigma_{\mathrm{lo}, k} = \sigma_{V,\mathrm{lo}, k}/|I_{\mathrm{lo}, k}|$ (valid in the high-SNR regime $|I|/\sigma_I \gg 1$). In the idealized two-band model without common-mode systematics,
+\begin{equation}
+  v_{\mathrm{hi}}(t) = s(t) + \epsilon_{\mathrm{hi}}(t), \qquad
+  v_{\mathrm{lo}}(t) = s(t) + \epsilon_{\mathrm{lo}}(t),
+  \label{eq:two_band_ideal}
+\end{equation}
+where $s(t)$ is the intrinsic sky signal, assumed weakly stationary over the analysis window with variance $\mathrm{Var}(s) = \sigma_s^2$ and autocorrelation function $\rho_s(\tau) = \mathrm{Cov}\big(s(t+\tau), s(t)\big)/\mathrm{Var}(s)$. The thermal noise terms $\epsilon_{\mathrm{hi}}(t)$ and $\epsilon_{\mathrm{lo}}(t)$ are assumed zero-mean, uncorrelated with $s(t)$, and statistically independent between the two disjoint $2\,\mathrm{GHz}$ sub-bands:
+\begin{equation}
+  \mathbb{E}[\epsilon_{\mathrm{hi}}] = \mathbb{E}[\epsilon_{\mathrm{lo}}] = 0, \qquad
+  \mathrm{Cov}\big(\epsilon_{\mathrm{hi}}(t),\, \epsilon_{\mathrm{lo}}(t')\big) = 0 \quad \forall\, t, t', \qquad
+  \mathrm{Cov}\big(s(t),\, \epsilon_{b}(t')\big) = 0 \quad (b \in \{\mathrm{hi}, \mathrm{lo}\}).
+  \label{eq:noise_assumptions}
+\end{equation}
+
+In real VLBI observations (and as noted explicitly in \path{src/vlbi_pol_audit/estimators.py}), two physical and instrumental effects generalize Eq.~\eqref{eq:two_band_ideal}: (i) common-mode instrumental systematics $c_{\mathrm{hi}}(t), c_{\mathrm{lo}}(t)$ (e.g., residual station R/L gain drifts, $D$-terms, or shared calibration solutions), and (ii) optically thin Faraday conversion ($V \propto \nu^{-3}$; \citealp{Jones1977}), which scales the sky signal between bands by $\alpha = (\nu_{\mathrm{hi}}/\nu_{\mathrm{lo}})^{-3} = (229.1/227.1)^{-3} \approx 0.97404$. Writing
+\begin{equation}
+  v_{\mathrm{hi}}(t) = \alpha\, s(t) + c_{\mathrm{hi}}(t) + \epsilon_{\mathrm{hi}}(t), \qquad
+  v_{\mathrm{lo}}(t) = s(t) + c_{\mathrm{lo}}(t) + \epsilon_{\mathrm{lo}}(t),
+  \label{eq:two_band_general}
+\end{equation}
+thermal noise still drops out of any cross-band product, but \emph{common-mode systematics do not cancel}: any positive inter-band covariance $\mathrm{Cov}(c_{\mathrm{hi}}, c_{\mathrm{lo}}) > 0$ adds to the cross estimator, making the resulting bound an upper limit on sky variability and motivating the \meightyseven\ HOPS instrumental control. In \texttt{estimators.py}, neither \texttt{cross\_covariance} nor \texttt{cross\_structure\_function} rescales either band by $\alpha$, effectively setting $\alpha = 1$; because $\alpha \approx 0.974$ lies within $2.6\%$ of unity ($\sqrt{\alpha} \approx 0.987$, a $1.3\%$ factor in RMS amplitude), this leaves variance-based bounds accurate to $\sim 1.3\%$ for a $\nu^{-3}$ spectrum. By contrast, burst injection (\texttt{null\_tests.burst\_detection}) explicitly applies \texttt{FARADAY\_HI\_LO = 0.974} to the second band (\texttt{a0 + s}, \texttt{b0 + 0.974 * s}), scaling the injected cross-band variance by $0.974$.
+
+\paragraph{Elimination of thermal-noise bias in cross-covariance and cross-structure function.}
+Under Eqs.~\eqref{eq:two_band_ideal}--\eqref{eq:noise_assumptions}, bilinearity of covariance gives immediately
+\begin{equation}
+  \mathrm{Cov}_{\times}(v_{\mathrm{hi}}, v_{\mathrm{lo}})
+  = \mathrm{Cov}(s + \epsilon_{\mathrm{hi}},\, s + \epsilon_{\mathrm{lo}})
+  = \mathrm{Var}(s)
+    + \underbrace{\mathrm{Cov}(s, \epsilon_{\mathrm{lo}})}_{0}
+    + \underbrace{\mathrm{Cov}(\epsilon_{\mathrm{hi}}, s)}_{0}
+    + \underbrace{\mathrm{Cov}(\epsilon_{\mathrm{hi}}, \epsilon_{\mathrm{lo}})}_{0}
+  = \mathrm{Var}(s),
+  \label{eq:cross_cov}
+\end{equation}
+with no additive thermal-noise bias term (unlike the single-band variance $\mathrm{Var}(v_{\mathrm{hi}}) = \mathrm{Var}(s) + \sigma_{\epsilon,\mathrm{hi}}^2$, or $|V|$, which carries positive Rice bias even when $V = 0$). Under the general model~\eqref{eq:two_band_general} (with $s$ uncorrelated with $c_b$), Eq.~\eqref{eq:cross_cov} becomes $\mathrm{Cov}_{\times}(v_{\mathrm{hi}}, v_{\mathrm{lo}}) = \alpha\,\mathrm{Var}(s) + \mathrm{Cov}(c_{\mathrm{hi}}, c_{\mathrm{lo}})$. Empirically, \texttt{cross\_covariance} computes the inverse-uncertainty weighted cross-covariance
+\begin{equation}
+  \widehat{C}_{\times} = \frac{\sum_{k=1}^{N} w_k\, \tilde{v}_{\mathrm{hi}, k}\, \tilde{v}_{\mathrm{lo}, k}}{\sum_{k=1}^{N} w_k}, \qquad
+  w_k = \frac{1}{\sigma_{\mathrm{hi}, k}\,\sigma_{\mathrm{lo}, k}},
+  \label{eq:wcov}
+\end{equation}
+in two regimes: \texttt{intra\_scan} (where $\tilde{v}_{b,k}$ are residuals from the $w_k$-weighted mean of scan $m(k)$, probing $10\,\mathrm{s}$ to $\sim 10\,\mathrm{min}$) and \texttt{entre\_scans} (where scan-weighted means are centered against the track-wide weighted mean, probing $\sim 10\,\mathrm{min}$ to hours). Both regimes enforce a minimum degrees-of-freedom guard of $5$: $N - N_{\mathrm{scan}} \ge 5$ in \texttt{intra\_scan} (added in \texttt{v0.2.1} to prevent degenerate $\mathrm{UL95} = 0$ with one sample per scan) and $N_{\mathrm{scan}} \ge 5$ in \texttt{entre\_scans}, returning \texttt{None} otherwise.
+
+For the lag-dependent variability, define the classical (un-halved) cross-structure function at lag $\tau$ as
+\begin{equation}
+  S_{\times}(\tau) = \mathbb{E}\!\left[\big(v_{\mathrm{hi}}(t+\tau) - v_{\mathrm{hi}}(t)\big)\big(v_{\mathrm{lo}}(t+\tau) - v_{\mathrm{lo}}(t)\big)\right].
+\end{equation}
+Writing $\Delta v_b = \Delta s + \Delta \epsilon_b$ and using $\mathbb{E}[\Delta \epsilon_{\mathrm{hi}}\,\Delta \epsilon_{\mathrm{lo}}] = 0$ and $\mathbb{E}[\Delta s\,\Delta \epsilon_b] = 0$, the noise terms again vanish identically:
+\begin{equation}
+  S_{\times}(\tau) = \mathbb{E}\!\left[\big(s(t+\tau) - s(t)\big)^2\right] = 2\,\mathrm{Var}(s)\big(1 - \rho_s(\tau)\big).
+  \label{eq:cross_sf_classical}
+\end{equation}
+In \pkg\ (\texttt{cross\_structure\_function}), the implemented estimator is the \emph{variance-normalized (half) cross-structure function} $D_{\times}(\tau) \equiv S_{\times}(\tau)/2$, which incorporates the factor of $1/2$ directly:
+\begin{equation}
+  D_{\times}(\tau_k) = \frac{1}{2\,N_k} \sum_{(i,j) \in \mathcal{P}_k} \big(\tilde{v}_{\mathrm{hi}, j} - \tilde{v}_{\mathrm{hi}, i}\big)\big(\tilde{v}_{\mathrm{lo}, j} - \tilde{v}_{\mathrm{lo}, i}\big),
+  \label{eq:cross_sf}
+\end{equation}
+where $\tilde{v}_{b,i} = v_{b,i} - \bar{v}_b$ are simple-mean-centered series and $\mathcal{P}_k = \{(i,j) : i < j,\; |t_j - t_i| \in [\tau_k^{\mathrm{lo}}, \tau_k^{\mathrm{hi}})\}$ is the set of lag pairs in bin $k$ (bins with $N_k = |\mathcal{P}_k| < 20$ are discarded, \texttt{MIN\_PAIRS\_PER\_BIN = 20}). Under stationarity, $\mathbb{E}[D_{\times}(\tau)] = \mathrm{Var}(s)\big(1 - \rho_s(\tau)\big)$ (or $\alpha\,\mathrm{Var}(s)\big(1 - \rho_s(\tau)\big)$ with Faraday scaling), saturating at $\mathrm{Var}(s)$ for lags longer than the signal correlation time.
+
+\paragraph{RMS amplitude, scan-block null standard error, and one-sided 95\% upper limit.}
+Because $D_{\times} = S_{\times}/2$ already carries the factor of $1/2$, the equivalent unsigned RMS amplitude is
+\begin{equation}
+  \sigma_{\times}(\tau_k) = \sqrt{\max\big(0,\, D_{\times}(\tau_k)\big)} = \sqrt{\max\!\left(0,\, \frac{S_{\times}(\tau_k)}{2}\right)},
+  \label{eq:sigma_x}
+\end{equation}
+while the package outputs the signed RMS amplitude $\mathrm{sign}(D_{\times})\sqrt{|D_{\times}|}$ (\texttt{amp\_rms}) to preserve the sign of statistical fluctuations around zero.
+
+To estimate the uncertainty $\mathrm{SE}(D_{\times}(\tau_k))$ without assuming independence among $10\,\mathrm{s}$ samples within a scan, \texttt{cross\_structure\_function} uses a non-parametric \emph{scan-wise Rademacher sign-flip} null distribution. For each realization $r = 1, \dots, N_{\mathrm{sim}}$ (\texttt{nsim = 500}), independent random signs $\eta_m^{(r)} \in \{-1, +1\}$ are drawn for each scan block $m \in \{1, \dots, N_{\mathrm{scan}}\}$ and applied to the \texttt{hi} series, $\tilde{v}_{\mathrm{hi}, i}^{(r)} = \eta_{m(i)}^{(r)}\,\tilde{v}_{\mathrm{hi}, i}$, while holding $\tilde{v}_{\mathrm{lo}}$ fixed. Evaluating Eq.~\eqref{eq:cross_sf} on $\mathcal{P}_k$ produces null realizations $D_{\times}^{(r)}(\tau_k)$ that preserve intra-scan temporal correlations while breaking inter-band coherence across scans; their sample standard deviation defines $\mathrm{sd}_{\mathrm{null}}(\tau_k) \equiv \mathrm{SE}(D_{\times}(\tau_k))$, with one-sided $p$-value $p_k = \big(1 + \sum_{r} \mathbb{I}[D_{\times}^{(r)} \ge D_{\times}]\big)/(N_{\mathrm{sim}} + 1)$. When $N_{\mathrm{scan}} \le 9$, the sign-flip space contains at most $2^9 = 512$ distinct states; \texttt{v0.2.1} emits a degenerate-null warning in \texttt{cross\_covariance} and \texttt{cross\_structure\_function}, and enumerates all $2^{N_{\mathrm{scan}}}$ combinations exactly in \texttt{burst\_detection}. (In \texttt{cross\_covariance}, \texttt{sd\_nulo} is computed from \texttt{nperm = 2000} sample permutations of \texttt{b}, while scan-wise sign flips yield \texttt{p\_flip}.)
+
+Using the one-sided 95\% standard normal quantile $z_{0.95} = 1.645$ (\texttt{Z95 = 1.645}), the upper limit implemented in \texttt{upper\_limit} is
+\begin{equation}
+  \mathrm{UL95}(\tau_k)
+  = \sqrt{\max\big(D_{\times}(\tau_k),\, 0\big) + 1.645\,\mathrm{sd}_{\mathrm{null}}(\tau_k)}
+  = \sqrt{\max\!\left(\frac{S_{\times}(\tau_k)}{2},\, 0\right) + \frac{1.645\,\mathrm{sd}_{\mathrm{null}}\big(S_{\times}(\tau_k)\big)}{2}}.
+  \label{eq:ul95}
+\end{equation}
+Crucially, the code floors $D_{\times}$ at $0$ \emph{before} adding $1.645\,\mathrm{sd}_{\mathrm{null}}$ rather than taking $\sqrt{\max(0, D_{\times} + 1.645\,\mathrm{sd}_{\mathrm{null}})}$. This choice is strictly conservative whenever $D_{\times} < 0$ (as occurs in the $10\text{--}30\,\mathrm{s}$ and $60\text{--}120\,\mathrm{s}$ bins for \sgra): negative fluctuations never shrink the upper limit below $\sqrt{1.645\,\mathrm{sd}_{\mathrm{null}}}$. Under asymptotic normality of $D_{\times}$ with zero signal, $z_{0.95} = 1.645$ gives nominal 95\% one-sided coverage; in finite samples with $N_{\mathrm{scan}} \le 9$, normality is approximate and the discrete sign-flip warning flags potential coverage degradation.
+
+\paragraph{Definitions of the three reported bounds and control comparison.}
+Let $\mathcal{G}$ denote the set of day--pipeline datasets $g = (\mathrm{DOY}, \mathrm{pipeline})$ for the target source (for \sgra, $\mathcal{G} = \{\texttt{96\_casa}, \texttt{96\_hops}, \texttt{97\_casa}, \texttt{97\_hops}\}$), and let $\mathcal{K}_{\mathrm{short}} = \{k : \tau_k^{\mathrm{hi}} \le \tau_{\max}\}$ denote the short-timescale lag bins ($\tau_{\max} = 120\,\mathrm{s}$ by default: $10\text{--}30$, $30\text{--}60$, and $60\text{--}120\,\mathrm{s}$). Writing $D_{g,k}$ and $e_{g,k} = \mathrm{sd}_{\mathrm{null}, g, k}$ for set $g$ in bin $k$, \texttt{summarize\_bounds} defines three complementary bounds:
+\begin{enumerate}
+  \item \textbf{Per-set UL95:} for each set $g \in \mathcal{G}$ and bin $k$,
+    \begin{equation}
+      \mathrm{UL95}_{g,k} = \sqrt{\max(D_{g,k}, 0) + 1.645\, e_{g,k}},
+    \end{equation}
+    summarized across $\mathcal{K}_{\mathrm{short}}$ by the range $[\min_{g,k} \mathrm{UL95}_{g,k},\; \max_{g,k} \mathrm{UL95}_{g,k}]$.
+  \item \textbf{Combined UL95:} for each bin $k$, sets $g \in \mathcal{G}$ are aggregated by inverse-variance weighting (\texttt{combine\_inverse\_variance}),
+    \begin{equation}
+      w_{g,k} = \frac{1}{e_{g,k}^2}, \qquad
+      \widehat{D}_{\mathrm{comb}, k} = \frac{\sum_{g \in \mathcal{G}} w_{g,k}\, D_{g,k}}{\sum_{g \in \mathcal{G}} w_{g,k}}, \qquad
+      e_{\mathrm{comb}, k} = \left(\sum_{g \in \mathcal{G}} w_{g,k}\right)^{-1/2},
+      \label{eq:ivw}
+    \end{equation}
+    giving $\mathrm{UL95}_{\mathrm{comb}, k} = \sqrt{\max(\widehat{D}_{\mathrm{comb}, k}, 0) + 1.645\, e_{\mathrm{comb}, k}}$, reported over $\mathcal{K}_{\mathrm{short}}$ as $[\min_k \mathrm{UL95}_{\mathrm{comb}, k},\; \max_k \mathrm{UL95}_{\mathrm{comb}, k}]$. Because CASA and HOPS reductions of the same observing day share underlying raw visibilities, inverse-variance weighting assumes approximate independence and yields the tightest summary bound.
+  \item \textbf{Conservative UL95 (worst set):} the maximum single-set upper limit over all sets and short-timescale bins,
+    \begin{equation}
+      \mathrm{UL95}_{\mathrm{cons}} = \max_{k \in \mathcal{K}_{\mathrm{short}}} \max_{g \in \mathcal{G}} \mathrm{UL95}_{g,k},
+      \label{eq:ul95_cons}
+    \end{equation}
+    which makes no assumption of inter-pipeline independence and bounds the worst-case day--pipeline realization.
+\end{enumerate}
+Finally, applying Eq.~\eqref{eq:ivw} to the \meightyseven\ HOPS control sets yields $(\widehat{D}_{\mathrm{ctrl}, k}, e_{\mathrm{ctrl}, k})$, from which \texttt{summarize\_bounds} computes the one-sided excess test statistic, $p$-value, and excess upper limit:
+\begin{equation}
+  z_{\mathrm{obj}-\mathrm{ctrl}, k} = \frac{\widehat{D}_{\mathrm{comb}, k} - \widehat{D}_{\mathrm{ctrl}, k}}{\sqrt{e_{\mathrm{comb}, k}^2 + e_{\mathrm{ctrl}, k}^2}}, \qquad
+  p_k = 1 - \Phi\!\left(z_{\mathrm{obj}-\mathrm{ctrl}, k}\right), \qquad
+  \mathrm{UL95}_{\mathrm{exc}, k} = \sqrt{\max\!\big(\widehat{D}_{\mathrm{comb}, k} - \widehat{D}_{\mathrm{ctrl}, k},\, 0\big) + 1.645\sqrt{e_{\mathrm{comb}, k}^2 + e_{\mathrm{ctrl}, k}^2}},
+  \label{eq:z_excess}
+\end{equation}
+where $\Phi$ is the standard normal cumulative distribution function. This cross estimator is an original method of \pkg\ (labeled \texttt{MISSING\_VERIFIED\_SOURCE} in \path{docs/FUENTES.md} because it has no prior publication with a DOI; its unbiasedness under thermal noise is verified in \path{tests/test_cross_estimator_null.py}).
+
+\subsection{Instrumental Control, Null Tests, Injection, and Diagnostics}
+\label{sec:control}
+
+\begin{itemize}
+  \item \textbf{Instrumental control:} \meightyseven\ HOPS (\texttt{ALMArot}) serves as a control from the same campaign and array whose dynamical timescale ($r_g/c \approx 8.9\,\mathrm{h}$) is $\sim 1{,}625$ times longer than that of \sgra\ ($19.7\,\mathrm{s}$), so over $\tau \in [10, 120]\,\mathrm{s}$ any observable variation in \meightyseven\ is dominated by the instrumental floor. \meightyseven\ CASA is excluded from the control because its R/L calibration imposing $V = 0$ underestimates the instrumental floor.
+  \item \textbf{False discovery rate (FDR) control:} Benjamini--Hochberg correction ($q_{\mathrm{BH}}$; \citealp{Benjamini1995}).
+  \item \textbf{Burst injection and recovery:} square bursts of duration $20\,\mathrm{s}$ and $60\,\mathrm{s}$ are injected at rates of $2\,\mathrm{h}^{-1}$ and $10\,\mathrm{h}^{-1}$, applying the inter-band Faraday conversion ratio $(229.1/227.1)^{-3} = 0.97404$ (\texttt{FARADAY\_HI\_LO = 0.974}; \citealp{Jones1977}), to find the 95\% recovery amplitude $A_{95}$.
+  \item \textbf{Instrumental diagnostics:} correlations of $\vnet$ with ALMA elevation, number of stations per scan, $\mathrm{SNR}_I$ drops, and \texttt{intra} vs.\ \texttt{larga} baseline contrast.
+  \item \textbf{Seed reproducibility:} each Monte Carlo test derives its generator via \texttt{SeedSequence([seed, crc32(clave)])}, making results invariant to execution order.
+\end{itemize}
+
+\subsection{Critical Fixes Implemented in \texttt{v0.2.1}}
+\label{sec:fixes}
+
+
+Following the formal audit of \texttt{v0.2.0} (\path{docs/AUDITORIA_0.2.0_20261231.md}), version \texttt{0.2.1} (commit \texttt{50a2530}) incorporated exclusively three critical fixes without altering the estimator logic or the H1$'$ results:
+
+\begin{enumerate}
+  \item \textbf{Graceful handling of missing intra-site baselines or empty groups:} \texttt{summarize\_bounds} and \texttt{audit.run} degrade explicitly with a well-formed empty table and warning instead of failing with \texttt{AttributeError}/\texttt{StopIteration}, and the CLI adds \texttt{--sf-class intra|corta|larga}.
+  \item \textbf{Generalization of \texttt{io.py} for calibrators:} resolution of FITS axes (\texttt{STOKES}, \texttt{FREQ}, \texttt{IF}, \texttt{RA}, \texttt{DEC}) via \texttt{CTYPEk} instead of fixed \path{CRVAL4/6/7} indices; extension of \texttt{NAME\_RE} to accept \texttt{-} and \texttt{+} (such as \texttt{J1924-2914} and \texttt{0851+202}); \texttt{log.warning} for every discarded \texttt{.uvfits} file; and explicit rejection with a warning for files with $>1$ channel or $>1$ IF (avoiding uncontrolled averaging that could contaminate $V$ through Faraday rotation or bandpass effects).
+  \item \textbf{Degrees-of-freedom guards and degenerate null space:} enforcement of the minimum degrees of freedom in \texttt{intra\_scan} as well (preventing \texttt{amp\_UL95 = 0.0} with 1 sample per scan), a warning when $N_{\mathrm{scan}} \le 9$, and exact enumeration of all $2^{N_{\mathrm{scan}}}$ sign flips in \texttt{burst\_detection} when $N_{\mathrm{scan}} \le 9$.
+\end{enumerate}
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Primary Analysis: \sgra\ Target vs.\ \meightyseven\ HOPS Instrumental Control}
+\label{sec:res_h1}
+
+We apply \pkg\ \texttt{v0.2.1} to the 24 public full-Stokes UVFITS files of the EHT 2017 campaign---8 files of \sgra\ (\texttt{2024-D02-01}, DOY 96--97, CASA and HOPS) and 16 files of \meightyseven\ (\texttt{2023-D01-01}, DOY 95, 96, 100, and 101, CASA and HOPS \texttt{ALMArot})---taking \sgra\ as the target and \meightyseven\ HOPS as the instrumental control on the intra-site AA--AP baseline (\texttt{intra} class, master seed \texttt{20261128}, $\mathrm{SNR}_I \ge 10$). The primary run is fully self-contained and reproducible from the public datasets (Appendix~\ref{app:repro}); for historical continuity, its outputs also match byte for byte the archived baseline validation tables in \path{validation/validacion_box/} (5 CSV files, \texttt{resultados.json} up to wall-clock \texttt{tiempo\_s}, and all 24/24 input SHA-256 hashes; public summary of the earlier internal baseline H1$'$ in \path{docs/INFORME_H1prima_resumen.md}). The automated test suite passes completely (\textbf{36/36} with real UVFITS data and \texttt{astropy}; \texttt{35} passed + \texttt{1} skipped without data).
+
+\begin{itemize}
+  \item \textbf{Processed volume:} $68{,}503$ records and $29{,}937$ \texttt{hi/lo} pairs.
+  \item \textbf{\sgra\ UL95 bounds in $\tau \in [10, 120]\,\mathrm{s}$ (\texttt{intra} AA-AP class):}
+    \begin{itemize}
+      \item \textbf{Combined UL95:} \textbf{$0.0350\%\text{--}0.0438\%$} (\texttt{0.0003502 -- 0.0004382}).
+      \item \textbf{Per-set UL95 (range):} \textbf{$0.0395\%\text{--}0.1723\%$} (\texttt{96\_casa}: \texttt{0.0395--0.0725\%}; \texttt{96\_hops}: \texttt{0.0414--0.0540\%}; \texttt{97\_casa}: \texttt{0.1221--0.1723\%}; \texttt{97\_hops}: \texttt{0.1128--0.1392\%}).
+      \item \textbf{Conservative UL95 (worst set):} \textbf{$0.1723\%$} (\texttt{0.0017232}).
+    \end{itemize}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Short-timescale Stokes $V$ variability upper limits for \sgra\ (\texttt{intra} AA-AP baseline) compared against the \meightyseven\ HOPS instrumental control in the primary EHT 2017 analysis with \pkg\ \texttt{v0.2.1}.}
+  \label{tab:h1_bounds}
+  \small
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    $\tau$ bin & $\tau / (r_g/c)$ & \sgra\ combined & Max per-set & \meightyseven\ HOPS & Excess & $z_{\mathrm{obj}-\mathrm{ctrl}}$ & $q_{\mathrm{BH}}$ \\
+    (s) & (\sgra) & UL95 (\%) & UL95 (\%) & control RMS (\%) & UL95 (\%) & & \\
+    \midrule
+    $10\text{--}30$  & $0.88$ & $0.0350$ & $0.1221$ & $0.0855$ & $0.0916$ & $-1.71$ & $0.9767$ \\
+    $30\text{--}60$  & $2.15$ & $0.0438$ & $0.1373$ & $0.0865$ & $0.0958$ & $-1.20$ & $0.9767$ \\
+    $60\text{--}120$ & $4.31$ & $0.0388$ & $0.1723$ & $0.1198$ & $0.1155$ & $-1.78$ & $0.9767$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Across all three short-timescale $\tau$ bins (Table~\ref{tab:h1_bounds}), the difference statistic $z_{\mathrm{obj}-\mathrm{ctrl}}$ (Eq.~\eqref{eq:z_excess}) is negative ($-1.20$ to $-1.78$, $q_{\mathrm{BH}} = 0.9767$): \sgra\ shows no excess intra-scan variability over the \meightyseven\ HOPS instrumental control.
+
+\paragraph{Origin of the identical $q_{\mathrm{BH}} = 0.9767$ across the three $\tau$ bins.}
+The identical value $q_{\mathrm{BH}} = 0.9767$ in Table~\ref{tab:h1_bounds} is an explicit mathematical consequence of the Benjamini--Hochberg step-up monotonicity enforcement applied across all $m = 11$ lag bins computed by \texttt{summarize\_bounds} ($\tau \in [10, 38{,}400]\,\mathrm{s}$ in \path{validation/validacion_box/cotas_objetivo_vs_control.csv}), not a coincidence or identical raw $p$-values. The three short-timescale bins have distinct one-sided $p$-values $p_k = 1 - \Phi(z_{\mathrm{obj}-\mathrm{ctrl}, k})$: $p = 0.9561$ ($10\text{--}30\,\mathrm{s}$, $z = -1.71$, rank $8$), $p = 0.8853$ ($30\text{--}60\,\mathrm{s}$, $z = -1.20$, rank $7$), and $p = 0.9625$ ($60\text{--}120\,\mathrm{s}$, $z = -1.78$, rank $10$). The largest $p$-value among all 11 bins occurs at the longest lag bin ($19{,}200\text{--}38{,}400\,\mathrm{s}$, $z = -1.99$, rank $k = 11$), with $p_{(11)} = 0.976713$. In the step-up recursion $q_{(k)} = \min\big(q_{(k+1)},\, (m/k)\,p_{(k)}\big)$ evaluated from $k = 11$ down to $k = 1$, every negative-$z$ bin (ranks $k = 4, \dots, 10$, with $p_{(k)} \in [0.7115, 0.9625]$) satisfies $(11/k)\,p_{(k)} \ge 1.0587 > p_{(11)} = 0.976713$. The cumulative minimum therefore clips all eight negative-$z$ bins---including all three $\tau \le 120\,\mathrm{s}$ bins---to the exact same ceiling $q_{\mathrm{BH}} = 0.976713 \approx 0.9767$ (only the three positive-$z$ bins at longer lags, ranks $1\text{--}3$, yield smaller $q_{\mathrm{BH}} \in [0.3950, 0.6344]$, none significant).
+
+\begin{itemize}
+  \item \textbf{Cross-covariance:} 80 of 130 tests yield $q_{\mathrm{BH}} < 0.05$, reflecting instrumental structure and inter-scan offsets. Median intra-site RMS amplitudes in $\mathrm{Re}(V/I)$ are $0.0700\%$ (\texttt{intra\_scan}) and $0.3245\%$ (\texttt{entre\_scans}) in \sgra, versus $0.1346\%$ (\texttt{intra\_scan}) and $0.1206\%$ (\texttt{entre\_scans}) in \meightyseven\ (in the $\mathrm{Im}(V/I)$ control channel: $0.0477\%$ intra-scan in \sgra\ and $0.0342\%$ in \meightyseven).
+  \item \textbf{Burst injection ($A_{95}$) and DOY 097 baseline threshold:} in \texttt{null\_tests.burst\_detection}, the detection statistic is $D_{\times}([10, 120]\,\mathrm{s})$ over all lag pairs in $[10, 120]\,\mathrm{s}$, and the baseline threshold $\mathrm{thr}_{95}$ is the 95th percentile of its scan-wise Rademacher sign-flip null distribution (\texttt{nnull = 300} draws for $N_{\mathrm{scan}} > 9$) computed on the uninjected data. Both DOY 097 sets ($N_{\mathrm{scan}} = 24$ scans, so not a small-$N_{\mathrm{scan}}$ degenerate-null artifact) already exceed $\mathrm{thr}_{95}$ prior to injection (\texttt{umbral\_superado\_sin\_inyeccion = true}): \texttt{97\_casa} has $D_{\times,\mathrm{obs}} = 1.3484 \times 10^{-6}$ (RMS $\approx 0.116\%$) vs.\ $\mathrm{thr}_{95} = 1.0387 \times 10^{-6}$ ($p_{\mathrm{obs}} = 0.0033$), and \texttt{97\_hops} has $D_{\times,\mathrm{obs}} = 9.8283 \times 10^{-7}$ (RMS $\approx 0.099\%$) vs.\ $\mathrm{thr}_{95} = 6.3946 \times 10^{-7}$ ($p_{\mathrm{obs}} = 0.0033$), whereas DOY 096 ($N_{\mathrm{scan}} = 14$) lies well below threshold (\texttt{96\_casa}: $D_{\times,\mathrm{obs}} = 3.27 \times 10^{-8}$, $p_{\mathrm{obs}} = 0.4153$; \texttt{96\_hops}: $-1.31 \times 10^{-7}$, $p_{\mathrm{obs}} = 0.8870$). This DOY 097 shared cross-band variance ($\sim 0.10\text{--}0.12\%$ RMS) is comparable to the \meightyseven\ HOPS instrumental control floor ($0.0855\text{--}0.1198\%$ RMS; Table~\ref{tab:h1_bounds}), consistent with common-mode intra-scan instrumental systematics rather than intrinsic sky variability. Because $D_{\times,\mathrm{obs}} > \mathrm{thr}_{95}$ already holds at zero injected amplitude, every grid amplitude produces $100\%$ detection (\texttt{frac\_detect = 1.000}) and collapses the raw $A_{95}$ artificially to the lowest grid value ($0.05\%$); accordingly, \texttt{audit.run} flags and excludes both DOY 097 sets from \texttt{A95\_peor\_conjunto}. Among the informative DOY 096 sets, the worst set reaches $A_{95} = 0.8\%$ for $20\,\mathrm{s}$ bursts at $10\,\mathrm{h}^{-1}$ (\texttt{0.4\%} in \texttt{96\_casa} and \texttt{0.8\%} in \texttt{96\_hops}) and $A_{95} = 0.4\%$ for $60\,\mathrm{s}$ bursts at $10\,\mathrm{h}^{-1}$; at a rate of $2\,\mathrm{h}^{-1}$ no grid amplitude reached 95\% recovery (\texttt{null}).
+  \item \textbf{Instrumental diagnostics:} significant elevation dependence ($q_{\mathrm{BH}} < 0.05$) in 5/24 files, station-count dependence in 1/24, low-elevation fraction $2.80\%$, $\mathrm{SNR}_I$ drop fraction $0.49\%$, artifacts $0/9$, and significant \texttt{intra} vs.\ \texttt{larga} difference ($|z| > 3$) in 14/24 files.
+\end{itemize}
+
+Figures~\ref{fig:sgra_sf_bounds}--\ref{fig:sgra_quality} display the complete diagnostic and bounding panels for this primary \sgra\ versus \meightyseven\ HOPS run.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/sgra_m87_sf_cruzada_y_cotas.png}
+  \caption{Primary EHT 2017 analysis (\sgra\ target vs.\ \meightyseven\ HOPS control, 24 UVFITS files). \emph{Left:} signed cross-structure function $\mathrm{sign}(D_\times)\sqrt{|D_\times|}$ (\%) versus time lag $\tau$ (s) for all intra-site \texttt{hi}$\times$\texttt{lo} pairs. \emph{Right:} combined 95\% upper limit on \sgra\ variability (blue circles), conservative worst-set 95\% upper limit (orange triangles), \meightyseven\ HOPS instrumental control shared RMS (green squares), and 95\% upper limit on excess variability over control (red dotted triangles). The vertical dotted line marks the gravitational timescale $r_g/c \approx 20.4\,\mathrm{s}$ for \sgra.}
+  \label{fig:sgra_sf_bounds}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/sgra_m87_vnet_por_scan.png}
+  \caption{Scan-averaged signed $\mathrm{Re}(V/I)$ (\%) on the intra-site AA--AP baseline for all six source--day groups in the primary 24-file analysis (\meightyseven\ DOY 95, 96, 100, 101 and \sgra\ DOY 96, 97; CASA and HOPS pipelines, \texttt{hi} and \texttt{lo} sub-bands). Persistent $\sim 1\%$ inter-band and inter-pipeline offsets illustrate the R/L calibration floor removed by the cross-band structure function.}
+  \label{fig:sgra_vnet_scan}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/sgra_m87_inyeccion_rafagas.png}
+  \caption{Synthetic boxcar burst injection--recovery curves for \sgra\ on the intra-site AA--AP baseline (DOY 96--97, CASA and HOPS). Horizontal dotted lines mark the 95\% detection threshold ($A_{95}$). Both DOY 97 panels saturate at detection fraction $1.0$ across all injected amplitudes because the uninjected data already exceed $\mathrm{thr}_{95}$ ($D_{\times,\mathrm{obs}} \approx 0.10\text{--}0.12\%$ RMS, comparable to the \meightyseven\ HOPS instrumental floor); \texttt{audit.run} flags and excludes both DOY 97 sets from the worst-set $A_{95}$ summary.}
+  \label{fig:sgra_injection}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/sgra_m87_calidad.png}
+  \caption{Instrumental quality diagnostics for the primary 24-file analysis. \emph{Left:} scan-averaged signed $\mathrm{Re}(V/I)$ (\%) versus minimum elevation (deg), colored by DOY. \emph{Center:} histograms of $\log_{10}(\mathrm{SNR}_I)$ by baseline class (\texttt{short}, \texttt{intra-site}, \texttt{long}). \emph{Right:} percentage of records flagged for low elevation ($<15^\circ$) and $\mathrm{SNR}_I$ drops ($>50\%$) for each of the 24 UVFITS files.}
+  \label{fig:sgra_quality}
+\end{figure}
+
+\subsection{\meightyseven\ HOPS Instrumental Reference Run with \texttt{v0.2.1}}
+\label{sec:res_m87}
+
+The complete artifacts (CSVs, \texttt{resultados.json}, sanitized \texttt{run\_metadata.json} with the 8 SHA-256 hashes of the \texttt{ALMArot} UVFITS files, \texttt{series\_hi\_lo.csv}, and 4 PNG figures) are stored in \path{resultados_calibradores_2017/referencia_m87_hops/}, with a detailed report in \path{docs/AUDITORIA_CALIBRADORES_2017.md}.
+
+\begin{itemize}
+  \item \textbf{\meightyseven\ HOPS UL95 bounds} ($\tau \in [10, 120]\,\mathrm{s}$, \texttt{intra} AA-AP class):
+    \begin{itemize}
+      \item \textbf{Combined UL95:} \textbf{$0.1250\%\text{--}0.1661\%$} (\texttt{0.001250 -- 0.001661}).
+      \item \textbf{Per-set UL95:} \textbf{$0.1177\%\text{--}0.2702\%$} (\texttt{95\_hops}: \texttt{0.2216--0.2560\%}; \texttt{96\_hops}: \texttt{0.2317--0.2702\%}; \texttt{100\_hops}: \texttt{0.1177--0.1605\%}; \texttt{101\_hops}: \texttt{0.1473--0.2427\%}).
+      \item \textbf{Conservative UL95:} \textbf{$0.2702\%$} (\texttt{0.002702}).
+    \end{itemize}
+  \item \textbf{Mean $\vnet$ per band (\texttt{intra} class):}
+    \begin{itemize}
+      \item DOY 95: $-0.6792\%$ (\texttt{hi}) vs.\ $+0.8825\%$ (\texttt{lo})
+      \item DOY 96: $-0.4567\%$ (\texttt{hi}) vs.\ $+1.3284\%$ (\texttt{lo})
+      \item DOY 100: $-0.0074\%$ (\texttt{hi}) vs.\ $+1.6748\%$ (\texttt{lo})
+      \item DOY 101: $-0.9723\%$ (\texttt{hi}) vs.\ $+1.0755\%$ (\texttt{lo})
+    \end{itemize}
+    The systematic sign change between \texttt{hi} and \texttt{lo} (Figure~\ref{fig:vnet_scan}) evidences band-dependent residual R/L gain offsets on the order of $\sim 1\%$.
+  \item \textbf{\texttt{hi/lo} cross-variance in $\mathrm{Re}(V/I)$ (\texttt{intra} class):} \texttt{intra\_scan} between \textbf{$0.1312\%$} (DOY 100) and \textbf{$0.3262\%$} (DOY 96); \texttt{entre\_scans} between \textbf{$0.3161\%$} (DOY 95) and \textbf{$0.8357\%$} (DOY 100).
+  \item \textbf{Diagnostics on DOY 96:} significant correlation of \texttt{lo} with elevation ($\rho = +0.684$, $q_{\mathrm{BH}} = 0.0070$) and of \texttt{hi} with stations per scan ($\rho = +0.740$, $q_{\mathrm{BH}} = 4.39 \times 10^{-4}$).
+  \item \textbf{Production validation of \texttt{v0.2.1} fix \#3:} DOY 95 ($N_{\mathrm{scan}} = 5$) and DOY 100 ($N_{\mathrm{scan}} = 6$) triggered the discrete null-space warning and executed exact enumeration of sign flips ($2^5 = 32$ and $2^6 = 64$ combinations, respectively).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/m87_hops_sf_cruzada_y_cotas.png}
+  \caption{\meightyseven\ HOPS instrumental reference run (8 \texttt{ALMArot} UVFITS files, DOY 95, 96, 100, and 101). \emph{Left:} signed cross-structure function $\mathrm{sign}(D_\times)\sqrt{|D_\times|}$ (\%) versus lag $\tau$ (s) for the intra-site AA--AP baseline. \emph{Right:} combined 95\% upper limit ($0.1250\text{--}0.1661\%$ for $\tau \le 120\,\mathrm{s}$), conservative worst-set 95\% upper limit ($0.2702\%$), shared RMS, and excess upper limit. The vertical dotted line indicates $r_g/c \approx 3.2 \times 10^4\,\mathrm{s}$ for \meightyseven.}
+  \label{fig:sf_bounds}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/m87_hops_vnet_por_scan.png}
+  \caption{Scan-averaged signed $\mathrm{Re}(V/I)$ (\%) per band (\texttt{hi} circles, \texttt{lo} squares) on the intra-site AA--AP baseline for the \meightyseven\ HOPS instrumental reference run (DOY 95, 96, 100, and 101), illustrating the systematic inter-band sign flip driven by residual R/L gain offsets ($\sim 1\%$).}
+  \label{fig:vnet_scan}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/m87_hops_inyeccion_rafagas.png}
+  \caption{Synthetic burst injection--recovery curves (detection fraction versus injected amplitude $A$ in \% of $\vnet$) for the \meightyseven\ HOPS reference run (DOY 95, 96, 100, and 101). The DOY 95 panel is saturated near $1.0$ across all amplitudes because of the discrete small-sample null space ($N_{\mathrm{scan}} = 5$, $2^5 = 32$ exact sign-flip states) combined with a baseline cross-variance exceeding $\mathrm{thr}_{95}$.}
+  \label{fig:injection}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/m87_hops_calidad.png}
+  \caption{Instrumental quality diagnostics for the \meightyseven\ HOPS reference run (8 \texttt{ALMArot} files). \emph{Left:} scan-averaged signed $\mathrm{Re}(V/I)$ (\%) versus minimum elevation (deg), colored by DOY. \emph{Center:} histograms of $\log_{10}(\mathrm{SNR}_I)$ by baseline class (\texttt{short}, \texttt{intra-site}, \texttt{long}). \emph{Right:} percentage of records flagged for low elevation and $\mathrm{SNR}_I$ drops per UVFITS file.}
+  \label{fig:quality}
+\end{figure}
+
+\subsection{Status of the EHT 2017 Calibrator Audit (3C~279 and OJ~287)}
+\label{sec:res_calibrators}
+
+Live verification on December 31, 2026 against the official EHT GitHub repositories and DataCite (prefix \texttt{10.25739}) confirmed that \textbf{no public full-Stokes calibrated UVFITS files exist} for 3C~279 or OJ~287 from the EHT 2017 campaign:
+
+\begin{itemize}
+  \item \textbf{3C~279 (\texttt{J1256-0547}):} the public release \texttt{2020-D01-01} \citep{EHT2020_D4,Kim2020} contains 8 HOPS \texttt{netcal} UVFITS files, but polarization was deliberately removed (\texttt{RL = LR = 0}, \texttt{RR = LL = I}, hence $V \equiv 0$). It is unusable for bounding Stokes $V$.
+  \item \textbf{OJ~287 (\texttt{0851+202}):} no public calibrated release (neither Stokes $I$ nor full-Stokes) exists on GitHub or CyVerse Data Commons.
+  \item \textbf{Raw L1 data:} the only public data for both targets are the Level 1 correlator outputs from the EHT 2017 public release \citep{EHT2022_D5}, ALMA projects \texttt{2016.1.01176.V} and \texttt{2016.1.01114.V}, which require full VLBI reduction with polarimetric calibration (EHT-HOPS or CASA/rPICARD) before ingestion. The technical and hardware plan is documented in \path{pendientes/REDUCCION_L1_CALIBRADORES_2017.md}.
+\end{itemize}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the Method Supports and Does Not Support}
+\label{sec:disc_scope}
+
+What \pkg\ \texttt{v0.2.1} \textbf{does support} with reproducible evidence:
+\begin{itemize}
+  \item A \texttt{hi/lo} cross-band estimator unbiased under independent thermal noise that preserves the sign of $\vnet = \mathrm{Re}(V/I)$ and reproduces byte for byte the \sgra\ upper limits ($0.0350\text{--}0.0438\%$ combined; $0.1723\%$ conservative) in $\tau \in [10, 120]\,\mathrm{s}$.
+  \item An explicit quantification of the instrumental floor in \meightyseven\ HOPS ($0.1250\text{--}0.1661\%$ combined; $0.2702\%$ conservative) and of inter-band R/L offsets ($\sim 1\%$).
+  \item Absence of statistically significant excess of \sgra\ over \meightyseven\ HOPS on timescales of $1\text{--}4\,r_g/c$ ($q_{\mathrm{BH}} = 0.9767$).
+\end{itemize}
+
+What the method \textbf{does not allow us to claim}:
+\begin{itemize}
+  \item It does not constitute positive evidence of variable circular polarization or $e^+e^-$ pair production in magnetospheric gaps.
+  \item It does not rule out intrinsic variability absorbed by R/L calibration (especially on slow timescales $\tau \gtrsim 1\,\mathrm{h}$), nor low-rate bursts ($2\,\mathrm{h}^{-1}$) where recovery did not reach 95\%.
+  \item It does not test the $\nu^{-3}$ frequency dependence of Faraday conversion with the $227.1 / 229.1\,\mathrm{GHz}$ data (the $2.6\%$ spectral separation requires a precision far beyond the current systematic floor).
+\end{itemize}
+
+\subsection{Impact of the Calibrator Blockage and Physical Caveat on Blazars}
+\label{sec:disc_blazars}
+
+The current inability to audit 3C~279 and OJ~287 \textbf{does not weaken} the upper limits already obtained for \sgra, because those already rely on \meightyseven\ HOPS from the same campaign and array as an instrumental control; it simply prevents adding an independent auxiliary control for now.
+
+More importantly, once full-Stokes calibrated UVFITS files for 3C~279 and OJ~287 become available, a \textbf{central physical caveat} applies: both objects are \textbf{blazars with high linear polarization} ($m_L \sim 5\text{--}15\%$; \citealp{Goddi2021}), \textbf{not guaranteed nulls of $V = 0$}. Their $V/I$ measurements will inevitably mix:
+\begin{enumerate}
+  \item Instrumental $Q, U \to V$ leakage mediated by residual D-terms and parallactic-angle rotation \citep{Hamaker1996}.
+  \item Possible intrinsic circular polarization from relativistic jets (Faraday conversion in magnetized plasma; \citealp{Jones1977}).
+  \item R/L gain instabilities.
+\end{enumerate}
+
+Consequently, a larger UL95 in 3C~279 or OJ~287 would not by itself invalidate the \sgra\ bounds, but rather place a conservative bound on the sum of those three terms; conversely, finding intra-scan bounds comparable to \meightyseven\ HOPS ($\sim 0.12\text{--}0.27\%$) would reinforce short-timescale instrumental stability on $10\text{--}120\,\mathrm{s}$.
+
+\section{Limitations}
+\label{sec:limitations}
+
+
+\begin{enumerate}
+  \item \textbf{R/L calibration floor:} the public \sgra\ and \meightyseven\ CASA products were calibrated assuming $V_{\mathrm{intrinsic}} = 0$. All reported bounds are strictly \textbf{upper limits on variability that survives calibration}.
+  \item \textbf{Lack of usable 2017 full-Stokes calibrators:} 3C~279 (\texttt{2020-D01-01}) has $V \equiv 0$ and OJ~287 has no public calibrated release; resolving this requires reducing raw L1 data (\path{10.25739/kat4-na03}).
+  \item \textbf{Degeneracy between intrinsic $V$ and instrumental leakage:} without a polarimetric imaging model, the package does not separate resolved $V$ structure from D-term leakage; therefore, bounds are restricted to intra-site baselines (\texttt{AA-AP}).
+  \item \textbf{Format restriction:} \texttt{v0.2.1} accepts only UVFITS collapsed to 1~IF $\times$ 1~channel $\times$ 4~Stokes (rejecting multi-channel/multi-IF files with a warning).
+  \item \textbf{Automated test coverage:} line coverage measured in the \texttt{0.2.0} audit is \textbf{68\%} (669/988 statements), with gaps in \texttt{audit.py} (21\%) and \texttt{plots.py} (0\%); the 12 tests added in \texttt{0.2.1} cover the three critical fixes, but a complete synthetic integration test of \texttt{audit.run()} is still missing.
+  \item \textbf{Open audit recommendations (\path{docs/AUDITORIA_0.2.0_20261231.md}):}
+    \begin{itemize}
+      \item \emph{Important (6 open):} (i) group by \texttt{(source, doy, pipeline, stage, bl)} in \texttt{cross\_structure\_function} and injection for future campaigns with multiple intra-site baselines; (ii) review \texttt{min(p\_perm, p\_flip)} in BH-FDR, heteroscedastic intra-scan permutation, and $1/(\sigma_a \sigma_b)$ weighting in $D_\times(\tau)$; (iii) propagate \texttt{--tau-max} to \texttt{burst\_detection} and use $T = t_{\max} - t_{\min}$; (iv) raise \texttt{pytest} coverage to $\ge 85\%$; (v) pin a reproducible environment with a lockfile and publish GitHub tags/releases; (vi) incorporate the already-verified DOIs into source-code docstrings (already closed in \path{docs/FUENTES.md}).
+      \item \emph{Minor (5 open):} (i) remove redundant \texttt{category -> str} conversions and double \texttt{artefact\_flags} calls in \texttt{audit.py}; (ii) parameterize plot labels in \texttt{plots.py} according to the actual control; (iii) add type hints to public functions; (iv) sort \texttt{inventario.csv} by basename; (v) add an optional $Q, U \to V$ leakage diagnostic (correlation with $|P|/I$ and parallactic angle) for future blazar studies.
+    \end{itemize}
+\end{enumerate}
+
+\section*{Data and Code Availability}
+The \pkg\ Python package (\texttt{v0.2.1}) is publicly available under the MIT License at \url{https://github.com/garciaojedajoseignacio/vlbi-pol-audit}. The scientific estimator, I/O, null-test, and test-suite codebase evaluated in this paper corresponds to commit \texttt{50a2530d29c975e934f4b49c88df5de2ec15f7d4}; the repository documentation, validation artifacts, and \meightyseven\ HOPS reference outputs are archived on branch \texttt{main} at commit \texttt{d64bb6b} (an optional \texttt{lang="en"} parameter was added to \texttt{plots.py} in the manuscript working tree solely to render English figure labels without modifying any estimator, I/O routine, or test). All visibility data analyzed in this study are public Event Horizon Telescope 2017 releases: \sgra\ polarized visibilities \texttt{2024-D02-01} (DOI \path{10.25739/k39c-mh27}; \citealp{EHT2024_D1}), \meightyseven\ polarized visibilities \texttt{2023-D01-01} (DOI \path{10.25739/q46m-m857}; \citealp{EHT2023_D2}), 3C~279 Stokes-$I$-only visibilities \texttt{2020-D01-01} (DOI \path{10.25739/vty0-ve39}; \citealp{EHT2020_D4}), and the Level~1 correlator release (DOI \path{10.25739/kat4-na03}; \citealp{EHT2022_D5}). Complete SHA-256 cryptographic hashes for all 24 input UVFITS files and 26 repository output artifacts are tabulated in Appendices~\ref{app:hashes_in} and~\ref{app:hashes_out}.
+
+\section*{Acknowledgments}
+This work was conducted independently by the author at Actimbar SpA (Osorno, Chile) with no external institutional grant or funding. The author acknowledges the Event Horizon Telescope Collaboration for releasing the calibrated 2017 visibility datasets publicly via CyVerse Data Commons and GitHub, as well as the developers of the open-source Python scientific stack (\texttt{NumPy}, \texttt{SciPy}, \texttt{pandas}, \texttt{Astropy}, and \texttt{Matplotlib}). The author participates as an independent researcher in the NASA Open Science Data Repository (OSDR) LUNAR subgroup; this manuscript was prepared independently of NASA OSDR. \texttt{[ADDITIONAL ACKNOWLEDGMENTS TO BE COMPLETED BY AUTHOR, IF ANY.]}
+
+\section*{Author Information}
+Jos\'e Ignacio Garc\'ia Ojeda --- Independent Researcher, Actimbar SpA, Osorno, Chile. ORCID: \texttt{0009-0004-6362-4264}; Corresponding email: \texttt{garciaojedajoseignacio@gmail.com}.
+
+\section*{Generative AI Usage Disclosure}
+In accordance with arXiv moderation and authorship policies on generative AI language tools, the author discloses that AI-assisted tools (Grok Bot / Cursor) were used during the preparation of this work for English translation, \LaTeX\ typesetting, code auditing, plotting-label refinement, and manuscript drafting. No AI system is listed as an author. All scientific methodology, statistical derivations, numerical executions, automated tests, SHA-256 hash verifications, and DOI checks were executed reproducibly and verified under human supervision by the author, who takes full responsibility for the accuracy and integrity of the entire manuscript.
+
+\section*{License}
+The \pkg\ source code is distributed under the MIT License. For preprint distribution on arXiv, the recommended license is \textbf{Creative Commons Attribution 4.0 International (CC BY 4.0)}, which permits open reuse with attribution while allowing the author to retain copyright and remains compatible with the MIT-licensed codebase (alternatively, the \texttt{arXiv.org perpetual, non-exclusive license 1.0} may be selected if required by a target journal).
+
+\section*{Entries Without a Public DOI (\texttt{MISSING\_VERIFIED\_SOURCE})}
+All external references with DOIs listed in the bibliography were verified live on December 31, 2026 against Crossref and DataCite (full details and status of all 32 entries in \path{docs/FUENTES.md}: \textbf{28 \texttt{VERIFIED\_PUBLIC}}, \textbf{4 \texttt{MISSING\_VERIFIED\_SOURCE}}). The four entries without a public DOI are documented explicitly:
+\begin{itemize}
+  \item \textbf{D3:} Index portal \path{eventhorizontelescope.org/for-astronomers/data} (HTTP 403 to automated queries; does not affect D1--D5).
+  \item \textbf{M5:} Noise-bias-free \texttt{hi/lo} cross estimator (original method of \pkg, no prior publication with DOI).
+  \item \textbf{M8:} Internal report H1$'$ (internal Actimbar SpA document dated November 28, 2026; public summary in \path{docs/INFORME_H1prima_resumen.md}).
+  \item \textbf{C1:} Physical constants $G$, $M_\odot$, $c$ in \texttt{estimators.py} (standard values without DOI citation in source code).
+\end{itemize}
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+\section{SHA-256 Hashes of the 24 Public Input UVFITS Files}
+\label{app:hashes_in}
+
+
+Extracted from \path{validation/validacion_box/run_metadata.json} and verified identically in the \texttt{v0.2.1} run (the 8 files marked ``Yes'' in the last column match byte for byte with \path{resultados_calibradores_2017/referencia_m87_hops/run_metadata.json}).
+
+\begin{longtable}{@{}r >{\raggedright\arraybackslash}p{4.8cm} l r >{\raggedright\arraybackslash}p{4.4cm} c@{}}
+  \caption{Verified SHA-256 hashes and sizes of the 24 public EHT 2017 UVFITS input files.}
+  \label{tab:hashes_in}\\
+  \toprule
+  \# & UVFITS File & Dataset & Bytes & SHA-256 & \meightyseven\ ref. \\
+  \midrule
+  \endfirsthead
+  \toprule
+  \# & UVFITS File & Dataset & Bytes & SHA-256 & \meightyseven\ ref. \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  1  & \fpath{ER6_SGRA_2017_096_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 838080  & \sha{28bf68413c52cbcaa549769fc48a73b5233ed3c39df2227d782b4648e4d9a4bf} & No \\
+  2  & \fpath{ER6_SGRA_2017_096_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 800640  & \sha{a69bcf3651c998cd8711255dbaa265ce5da8667a8ae24c8e1bf88959b4e3ed1f} & No \\
+  3  & \fpath{ER6_SGRA_2017_097_hi_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 950400  & \sha{57f9ce424ea7e6e69e25c8e5ba24c681ba9b5ec673deb615d9a496123e960409} & No \\
+  4  & \fpath{ER6_SGRA_2017_097_lo_casa_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 1088640 & \sha{526d08cc794d103e0250e316bac951e70327561e77807d29d4b92eee0120ced2} & No \\
+  5  & \fpath{ER6_SGRA_2017_096_hi_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 806400  & \sha{eed1a91d3dbe0fb04d0c7420fd05b08d76c888f8e6e1f445d346625ecfb83bf9} & No \\
+  6  & \fpath{ER6_SGRA_2017_096_lo_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 766080  & \sha{bcd7dcf8503f07eb45a43fe968aafdfb44830c94aec063f9c79868028b57382a} & No \\
+  7  & \fpath{ER6_SGRA_2017_097_hi_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 941760  & \sha{dfb0c8ff76444a65de6c7d6cb032a064d771f9955698d4e95987033f35778040} & No \\
+  8  & \fpath{ER6_SGRA_2017_097_lo_hops_netcal_LMTcal_10s_ALMArot_dtermcal.uvfits} & D1 & 1088640 & \sha{5690caebc7a15fb874f5f45782f85dae0bd35da500cb27c8cb98e93e9be95c36} & No \\
+  9  & \fpath{SR2_M87_2017_095_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 527040 & \sha{bb3c00e4beb6005f46ef76973483ebed7fbae3eca9afc3375fc84ea9b9fd5022} & No \\
+  10 & \fpath{SR2_M87_2017_095_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 521280 & \sha{1a20613ca6d5b4a1fa1938932066132ec3e99d09a99addafc4ba94a14e4b60e6} & No \\
+  11 & \fpath{SR2_M87_2017_096_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 812160 & \sha{508446a506de0eb54e051417b00a9bd9efe603023a7b61297c0d0643d411ae60} & No \\
+  12 & \fpath{SR2_M87_2017_096_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 774720 & \sha{e89eea7d42a61d90a797660c0282da2713b57667b693563b567e785028e209e8} & No \\
+  13 & \fpath{SR2_M87_2017_100_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 256320 & \sha{7e5dcb16ba9584a3614a87ba6347baa758120e2bddbf62b4bbd20c4ee1dc6d96} & No \\
+  14 & \fpath{SR2_M87_2017_100_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 236160 & \sha{9d368785dd319f7490ed603f8521c78290d57c27e82532e8495ecdc105efe2ad} & No \\
+  15 & \fpath{SR2_M87_2017_101_hi_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 711360 & \sha{7bc1d6e32a20b50464ef6e065e6a4930ee54fb553b6c123805dc62827c5efc3a} & No \\
+  16 & \fpath{SR2_M87_2017_101_lo_casa_EVPA_rotation+dcal+ampscale+netcal+10s-avg+RLgain-amp.uvfits} & D2 & 688320 & \sha{66d484195999d98e5bd6bd76495914c69f4b7e9783c539d641144eff36c94f9b} & No \\
+  17 & \fpath{SR2_M87_2017_095_hi_hops_ALMArot.uvfits} & D2 & 573120 & \sha{26aaff4ec83d6a4bba76c984625acb1ce6756d71d77653961c05679139dc9527} & Yes \\
+  18 & \fpath{SR2_M87_2017_095_lo_hops_ALMArot.uvfits} & D2 & 573120 & \sha{fa2646cf92e0647e493b5d879c0c27704cba055b06090b13d201eca472f7fab6} & Yes \\
+  19 & \fpath{SR2_M87_2017_096_hi_hops_ALMArot.uvfits} & D2 & 792000 & \sha{c0313dc7dfc3041e64e3e8aad6ac3fcd7cc2b3408505da54a6179758b682906d} & Yes \\
+  20 & \fpath{SR2_M87_2017_096_lo_hops_ALMArot.uvfits} & D2 & 757440 & \sha{c5711720e0a5a8549eaeb7cc3ecf59fae201c676735c6cee121ac4604a45c3f4} & Yes \\
+  21 & \fpath{SR2_M87_2017_100_hi_hops_ALMArot.uvfits} & D2 & 250560 & \sha{4ff8316173899f30c2b4df8c6e38a7531d0cd58f387163bae443b305ef6f20da} & Yes \\
+  22 & \fpath{SR2_M87_2017_100_lo_hops_ALMArot.uvfits} & D2 & 230400 & \sha{1d4390ea67db8ecb2ac660159229e8831a40781013611870d18ab343904f5dfc} & Yes \\
+  23 & \fpath{SR2_M87_2017_101_hi_hops_ALMArot.uvfits} & D2 & 708480 & \sha{184c203e275b0abd13ef8112148cec60d4304c7d841ba051de8d088cbf64b842} & Yes \\
+  24 & \fpath{SR2_M87_2017_101_lo_hops_ALMArot.uvfits} & D2 & 656640 & \sha{cdfb0dff2da40ecb7914160c80446d7584b1708e44cccd3fe30b25447c1324fd} & Yes \\
+\end{longtable}
+\noindent\textit{Note:} Dataset D1 corresponds to DOI \path{10.25739/k39c-mh27} \citep{EHT2024_D1}; Dataset D2 corresponds to DOI \path{10.25739/q46m-m857} \citep{EHT2023_D2}.
+
+\section{SHA-256 Hashes of Output Artifacts in This Repository}
+\label{app:hashes_out}
+
+\begin{longtable}{@{} >{\raggedright\arraybackslash}p{8.8cm} >{\raggedright\arraybackslash}p{6.8cm} @{}}
+  \caption{Verified SHA-256 hashes of the 26 output artifacts stored in the repository.}
+  \label{tab:hashes_out}\\
+  \toprule
+  Repository Path & SHA-256 \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Repository Path & SHA-256 \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \fpath{validation/validacion_box/cotas_objetivo_vs_control.csv} & \sha{a14691214145ee9f4f20eaf6e22a0fc4b9c311ff5986ff77b714064f169a16ca} \\
+  \fpath{validation/validacion_box/covarianza_cruzada.csv} & \sha{10746a8fa7d2ba703bf2a5dda8127dd3e47e4524f1b34ddaf567d4b99e6b213f} \\
+  \fpath{validation/validacion_box/funcion_estructura_cruzada.csv} & \sha{5ad30f3094ab58158f518580bed40d25ba350dba0d9f8bdb3be825f448412422} \\
+  \fpath{validation/validacion_box/inventario.csv} & \sha{defa4fe03b1ad8ce1157b7d06965e4fade7812a7c00eca9015b80e6f99edc20d} \\
+  \fpath{validation/validacion_box/inyeccion_rafagas.csv} & \sha{79b00fd4c113639be8140b8dc2e9089500ce1d1c960cb2f8b00d5460d8873a12} \\
+  \fpath{validation/validacion_box/resultados.json} & \sha{f3e751b0d29dae53b770de802895d8cf90f0d80a31aec125dd337d94ec1d7e45} \\
+  \fpath{validation/validacion_box/run_metadata.json} & \sha{8b6937cd529194d5c2921bc3d9d116444228e730d970f6ed7940ab5fd956f454} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/cotas_objetivo_vs_control.csv} & \sha{54af8b6f1399ff680abb845ae4c80d83cb413eeb28b1727177cb89365742b620} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/covarianza_cruzada.csv} & \sha{4662fcae58e961e97eca4895283571906208b3b36b93029d995dcfcd9092f6a7} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/diag_artefactos.csv} & \sha{4d0f3d7249b80d1d90086864e4566df0444a8cf1afd32ac52bc7f696fdb07534} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/diag_elevacion.csv} & \sha{c7ee7b388ed0844bbc2c1d060292c4eae32ebe08fc11489447ec598d0ac7da7b} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/diag_estaciones_por_scan.csv} & \sha{78eb4b07db48f2fe79a5b4cb2852070b404c93580a44028262e935dd26e2ae11} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/diag_estaciones_vs_v.csv} & \sha{daf3b63227c3e26a574ff10e74b2f5300d20d3554b32beeb1857a3d07aa23bde} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/diag_intra_vs_larga.csv} & \sha{2a699fe580833da6b877401fdf3f3adccedd0cea5c5e8c4ca43d79dc1c1e11af} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/funcion_estructura_cruzada.csv} & \sha{4a9e0069ad77d2933e938c90065750db1b727d696376e262ec2215ed5668fffb} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/inventario.csv} & \sha{484527211408499e58b43dc12148946f254a75166e48e88989fa0bde951e8a51} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/inyeccion_rafagas.csv} & \sha{10d256c1b471d757ec1317a0b61d178b05a523ee50a843572aff1e29831b91f4} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/medias_por_archivo_clase.csv} & \sha{4090d2a7960529cd4aae1e1ef8489ace33c8a9cbfc0b5d2838ce45b33354db7f} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/medias_por_scan.csv} & \sha{7982bc6c794ffc546c6b7d2807119c7d0334e9a85a664da1a6dd7b2f5926f3c7} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/series_hi_lo.csv} & \sha{628521c02b58d15651d743d8d504442ca3fd3f4cbeea3e463b34deabae62d92c} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/resultados.json} & \sha{173f3abead21e8ec3fcf0027879e1f38eabfc1e60ceee634cfc8fc8f59dc76b1} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/run_metadata.json} & \sha{0dd19b55ea8d1aa3426ac6540f180deb85dda653ec96804cf21a68120d2a28cd} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/figuras/calidad.png} & \sha{ee833941601e5c54e0d63ccc3baed7c0b19bb70a24d4ddba6a7af80cd8352a13} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/figuras/inyeccion_rafagas.png} & \sha{df31f1d8b4ad8ef4d2156c739c0a1967406f835be42dfe769a9126f5981539c1} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/figuras/sf_cruzada_y_cotas.png} & \sha{a6d7f26d1f9b44e929b098b3fe231f9daf7e2d940209d1462fbae63c9a299cb2} \\
+  \fpath{resultados_calibradores_2017/referencia_m87_hops/figuras/vnet_por_scan.png} & \sha{6962928eb7c45cc00002f1199b4c9e2094e3351a9bb5a85197d6fd4f3b1ba029} \\
+\end{longtable}
+
+\section{Reproduction from Scratch}
+\label{app:repro}
+
+With the virtual environment installed (\texttt{pip install -e ".[test]"}) and public data products D1 (\texttt{2024-D02-01}) and D2 (\texttt{2023-D01-01}) downloaded into \path{data/}:
+
+\begin{lstlisting}[language=bash]
+# 1. Run the full test suite (35+1 without data; 36/36 with VPA_DATA and astropy)
+pytest -q
+
+# 2. Run the primary Sgr A* target vs. M87* HOPS control audit
+vlbi-pol-audit audit --data data/ --out runs/h1_v021
+
+# 3. Reproduce the M87* HOPS instrumental reference
+vlbi-pol-audit audit \
+  --data data/2023-D01-01/hops_data \
+  --out runs/ref_m87_hops \
+  --target M87 --control M87 --control-pipelines hops --export-series
+\end{lstlisting}
+
+The CSVs and \texttt{resultados.json} (except \texttt{tiempo\_s}) must match byte for byte with \path{validation/validacion_box/} and \path{resultados_calibradores_2017/referencia_m87_hops/}.
+
+\end{document}
