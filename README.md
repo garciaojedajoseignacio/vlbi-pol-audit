@@ -17,19 +17,21 @@ versión y commit).
 - **Resumen del informe científico H1′**: [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md).
 - **Visor gráfico** de las corridas (HTML estático, sin dependencias):
   [garciaojedajoseignacio/vlbi-pol-viewer](https://github.com/garciaojedajoseignacio/vlbi-pol-viewer).
+- **Artículo metodológico (inglés, LaTeX):** [`paper/en/main.pdf`](paper/en/main.pdf) (`main.tex`, figuras y metadatos arXiv en [`paper/en/`](paper/en/)).
 - Cambios por versión: [`CHANGELOG.md`](CHANGELOG.md).
 
-## Estado y estructura del repositorio (`v0.2.1`)
+## Estado y estructura del repositorio (`v0.2.2`)
 
-- **Versión actual:** `0.2.1` (rama `main`, código base en commit `50a2530`).
+- **Versión actual:** `0.2.2` (rama `main`, tag `v0.2.2`). El núcleo numérico de cotas es el de `0.2.1` (`50a2530`); `0.2.2` añade etiquetas de figura bilingües y el manuscrito inglés.
 - **Pruebas:** `36/36` pasando con datos reales (`VPA_DATA`) y `astropy`; `35` pasando + `1` omitida sin datos.
 - **Reproducción de H1′:** idéntica byte a byte frente a `validation/validacion_box/` (UL95 combinada `0,0350–0,0438 %`, conservadora `0,1723 %`, `29 937` pares `hi/lo`, `68 503` registros, `24/24` SHA-256).
 
 | Ruta | Contenido |
 |---|---|
 | [`paper/articulo_cotas_stokes_v_v021.md`](paper/articulo_cotas_stokes_v_v021.md) | Borrador completo del artículo metodológico de cotas (`v0.2.1`), con cifras reales, DOIs verificados y apéndices SHA-256 |
+| [`paper/en/`](paper/en/) | Manuscrito metodológico en inglés listo para arXiv: `main.tex` / `main.pdf`, `references.bib`, `arxiv_metadata.txt`, traducción Markdown y 8 figuras PNG (`sgra_m87_*`, `m87_hops_*`) |
 | [`docs/FUENTES.md`](docs/FUENTES.md) | Auditoría de fuentes y dependencias (32 entradas: 28 `VERIFIED_PUBLIC`, 4 `MISSING_VERIFIED_SOURCE`) |
-| [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`) |
+| [`docs/HISTORY.md`](docs/HISTORY.md) | Historia metodológica del proyecto e historial de versiones (`0.1.0`, `0.2.0`, `0.2.1`, `0.2.2`) |
 | [`docs/INFORME_H1prima_resumen.md`](docs/INFORME_H1prima_resumen.md) | Resumen ejecutivo de resultados H1′ y nota de reproducción en `v0.2.1` |
 | [`docs/AUDITORIA_0.2.0_20261231.md`](docs/AUDITORIA_0.2.0_20261231.md) | Auditoría científica y de software de `0.2.0` (con nota de resolución de las 3 críticas en `0.2.1`) |
 | [`docs/AUDITORIA_CALIBRADORES_2017.md`](docs/AUDITORIA_CALIBRADORES_2017.md) | Informe de auditoría de calibradores EHT 2017 (3C 279 y OJ 287) y referencia instrumental M87\* HOPS |
